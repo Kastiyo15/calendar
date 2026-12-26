@@ -2,6 +2,8 @@ import { APP } from './config.js';
 import { connectViewer } from './viewer.js';
 import { createToast } from '../vendor/dashboard-core-1.0.0/js/ui/toast.js';
 import { createPreferences } from './preferences.js';
+import { openCalendarRepository } from './data/storage.js';
+import { todayInZone,formatCivilDate } from './data/dates.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -36,11 +38,11 @@ function setView(view) {
 document.querySelectorAll('[data-view-target]').forEach(btn=>btn.addEventListener('click',()=>setView(btn.dataset.viewTarget)));
 
 function showToday(){
-  // Display-only date labels. Civil dates, scheduling and date navigation belong to CAL-3/4.
-  const now=new Date();
-  $('month-title').textContent=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'}).format(now);
-  $('today-date').textContent=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(now);
-  $('agenda-date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(now);
+  // Date-only display labels use the CAL-3 civil-date foundation.
+  const today=todayInZone();
+  $('month-title').textContent=formatCivilDate(today,{month:'long',year:'numeric'});
+  $('today-date').textContent=formatCivilDate(today,{day:'numeric',month:'short'});
+  $('agenda-date').textContent=formatCivilDate(today,{weekday:'long',day:'numeric',month:'long'});
 }
 showToday();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)showToday();});
@@ -118,3 +120,19 @@ async function setupOffline(){
   }catch{setOffline('error','Offline installation unavailable');}
 }
 setupOffline();
+
+// CAL-3 initialises the real empty record stores; no events or test records
+// are seeded. The repository will be used by Month view in CAL-4.
+let calendarRepository=null;
+async function setupStorage(){
+  try{
+    calendarRepository=await openCalendarRepository({onStatus:status=>{
+      calendarRepository=null;
+      $('storage-status').textContent=status.message;
+    }});
+    $('storage-status').textContent='Ready on this device';
+  }catch(e){
+    $('storage-status').textContent=e.message||'Calendar storage unavailable.';
+  }
+}
+setupStorage();

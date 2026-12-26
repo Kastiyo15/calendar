@@ -14,7 +14,7 @@ test('shell controller switches views/routes, saves sidebar and reports scoped o
   }
   const doc=new EventTarget(),win=new EventTarget();
   const make=()=>Object.assign(new Element(),{ownerDocument:doc});
-  const names=['app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','view-title','view-description','month-title','today-date','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting'];
+  const names=['app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','view-title','view-description','month-title','today-date','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status'];
   const nodes=Object.fromEntries(names.map(id=>[id,make()]));
   nodes.app.dataset={route:'calendar',view:'month'};
   nodes['offline-status'].parentElement=make();
@@ -38,6 +38,7 @@ test('shell controller switches views/routes, saves sidebar and reports scoped o
   await new Promise(r=>setImmediate(r));
   assert.equal(nodes.app.dataset.sidebar,'expanded');
   assert.equal(nodes['offline-status'].textContent,'Offline shell ready');
+  assert.equal(nodes['storage-status'].textContent,'IndexedDB is unavailable in this browser.');
   assert.deepEqual(calls,[['./sw.js',{scope:'./'}]]);
   views[1].click();assert.equal(nodes.app.dataset.view,'week');assert.equal(nodes['view-title'].textContent,'Week view');assert.equal(views[1].getAttribute('aria-pressed'),'true');assert.equal(views[0].getAttribute('aria-pressed'),'false');
   nav[2].click();

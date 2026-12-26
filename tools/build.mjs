@@ -7,7 +7,7 @@ import { validateManifest } from '../vendor/dashboard-core-1.0.0/js/platform/con
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const check=process.argv.includes('--check'),app=JSON.parse(await readFile('app.json','utf8'));
 if(!validateManifest(app))throw Error('Invalid app.json');
-if(app.id!=='calendar'||!app.capabilities.embedded||!app.capabilities.viewerProtocol||!app.capabilities.offline||app.capabilities.localWidgets||app.widgets.length)throw Error('CAL-2 capability flags must match implemented features.');
+if(app.id!=='calendar'||!app.capabilities.embedded||!app.capabilities.viewerProtocol||!app.capabilities.offline||app.capabilities.localWidgets||app.widgets.length)throw Error('Calendar capability flags must match implemented features.');
 const theme=await readTheme(), colors=theme.presets[theme.default].colors;
 app.accent=colors.accent;
 async function emit(path,data){if(check){if(!Buffer.from(await readFile(path)).equals(Buffer.from(data)))throw Error(path+' is stale; run npm run build');}else await writeFile(path,data);}

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Calendar data integration test</title>
+<link rel="stylesheet" href="../../vendor/dashboard-core-1.0.0/css/core.css">
+<link rel="stylesheet" href="../../css/identity.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="ms-theme"><main><h1>Calendar storage integration test</h1><p>Runs against a new, isolated Calendar test database. The production Calendar database and other applications are not accessed. The test database is removed after the run.</p><button class="ms-button" type="button" id="run">Run storage tests</button><p id="status" role="status">Ready.</p><ul id="results"></ul></main><script type="module" src="./storage.js"></script></body>
+</html>

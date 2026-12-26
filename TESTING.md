@@ -1,3 +1,21 @@
+# CAL-3 verification
+
+## CAL-3 automated test results
+
+- 31 tests passed, including all CAL-2 regressions, 7 civil date/time-zone tests, 5 record-schema tests and 8 repository tests using an IndexedDB transaction double.
+- Date cases: leap years (including centuries), month clamping, Monday-start weeks, invalid ranges, time-zone-invariant all-day dates, UK spring gap/autumn fold, wall-clock recurrence across DST, Kathmandu quarter-hour offset, Lord Howe half-hour DST and Samoa skipped day.
+- Record checks: exact field allowlists, independent UUIDs/colours, positive timed and civil intervals, recurrence rule shape, references, occurrence key uniqueness and reminder validation.
+- Repository checks: blank v1 DB, individual records, reopen persistence in the double, metadata revision, competing writers, revision-bound pagination, stale previews, quota/abort rollback, unsupported layouts/schema, recovery snapshot and invalid imports. No production data touched.
+- Build/check passes, including all three new local data modules in the precached shell. Core is byte-identical. UI DOM-double verifies unavailable storage is reported independently from offline readiness.
+
+## Native browser storage test (pending)
+
+The environment still has no working local browser executable. Automated data-layer tests use a transaction double, not a native IDB engine. Visit `http://localhost:8000/calendar/tests/browser/storage.html` in a disposable profile, click Run storage tests and check the PASS messages. It creates a fresh random test-only database, tests persistence after close/reopen, stale writes across two connections, DST, backup preview/restore and recovery, then closes/removes only that generated database. It does not use the real Calendar or sibling-app stores.
+
+Open the normal Calendar app and check Settings → About → Calendar storage shows Ready on this device; Application → IndexedDB should show only the five empty/metadata stores for Calendar. Check that sidebar preferences still persist, no event/calendar sample data appears, and offline reload still works after the new service worker has activated. CAL-2 manual browser checks below remain relevant.
+
+---
+
 # CAL-2 verification
 
 ## Completed automated checks
