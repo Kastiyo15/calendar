@@ -4,7 +4,7 @@ This document describes the new internal application data API, not the public My
 
 ## Storage structure
 
-Database: `myspace-app-calendar`. Physical IndexedDB version: 1. Record/backup schema: 1. These versions are independent of app release 0.2.0; the public manifest contract remains v1.
+Database: `myspace-app-calendar`. Physical IndexedDB version: 1. Record/backup schema: 1. These versions are independent of app release 0.3.0; the public manifest contract remains v1.
 
 | Store | Key | Purpose and indices |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Text lengths and list sizes are bounded by model.js. Calendars with events and s
 
 The implementation uses the browser's IANA/Intl data, without an external library or runtime requests. We evaluated dependency options, but none were available locally; CAL-3 does not expand recurrence or parse ICS. Offset candidate discovery samples modern transition regimes hourly in a five-day window and checks round trips, including half-hour transitions and skipped civil days. Exotic historical sub-hour transition regimes are not exhaustively guaranteed. Consider a pinned Temporal or dedicated date/recurrence library when implementing CAL-8/11.
 
-Recurrence rules reserve structured fields: frequency daily/weekly/monthly/yearly, interval, weekStart, byDay (weekday or ordinal weekday), byMonthDay, byMonth, bySetPos, end (never/count/until). Until is inclusive: civil date for all-day, UTC instant for timed. The original occurrence key is the master series' scheduled date (all-day) or local datetime (timed); the series time zone/disambiguation anchors it. CAL-3 validates rule shape and referential compatibility but does not expand rules or verify that an exception key corresponds to an actual generated occurrence. CAL-8 must implement membership, gap/fold policy for future occurrences, series splitting and editing. ICS RRULE/EXDATE interoperability belongs to CAL-11. This subset is not claimed to cover all RFC 5545 constructs yet.
+Recurrence rules reserve structured fields: frequency daily/weekly/monthly/yearly, interval, weekStart, byDay (weekday or ordinal weekday), byMonthDay, byMonth, bySetPos, end (never/count/until). Until is inclusive: civil date for all-day, UTC instant for timed. The original occurrence key is the master series' scheduled date (all-day) or local datetime (timed); the series time zone/disambiguation anchors it. CAL-3/4 validate rule shape and referential compatibility but do not expand rules or verify that an exception key corresponds to an actual generated occurrence. CAL-4 intentionally omits recurring masters instead of showing false confirmed occurrences. CAL-8 must implement membership, gap/fold policy for future occurrences, series splitting and editing. ICS RRULE/EXDATE interoperability belongs to CAL-11. This subset is not claimed to cover all RFC 5545 constructs yet.
 
 Default display conventions: en-GB, Monday week start, 24-hour time. Date helpers accept a locale and week-start override; current Settings values are informational until the preference controls are built.
 
@@ -66,7 +66,7 @@ await repo.remove('events', updated.id, {expectedRevision: updated.revision});
 repo.close();
 ```
 
-Use a fresh draft for create (expectedRevision null). Edits require the record revision originally read, not a wall-clock timestamp; preserve the draft ID. Record writes are individually transactionally committed, referential integrity is checked, and stale writes are refused with a code. Pagination is bounded and revision-bound; restart if the data changes. Page ordering is by primary key, not chronological. CAL-4 will add date-window indexed queries. No real calendar editor or cross-tab UI refresh is added yet; competing storage writes are nevertheless guarded.
+Use a fresh draft for create (expectedRevision null). Edits require the record revision originally read, not a wall-clock timestamp; preserve the draft ID. Record writes are individually transactionally committed, referential integrity is checked, and stale writes are refused with a code. Pagination is bounded and revision-bound; restart if the data changes. Page ordering is by primary key, not chronological. CAL-4 adds `queryDateWindow({startDate,endDateExclusive,startInstant,endInstant})`, which uses existing start/end indexes, a half-open overlap filter, and an atomic readonly transaction for calendar metadata and matching events. The UI projects timed events into the device display zone and clips them to visible dates. The UTC query bounds include two-day padding; spans are bounded to 62 civil/66 UTC days, the smaller index scan is capped at 50,000 candidates, and a query refuses more than 5,000 matching events rather than truncating. The Month view refreshes on focus/visibility and ignores stale responses; real editor and live cross-tab refresh are deferred to CAL-5 while write conflicts are already guarded.
 
 ### Backup and recovery foundations
 

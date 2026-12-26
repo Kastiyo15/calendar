@@ -4,13 +4,14 @@ import { createToast } from '../vendor/dashboard-core-1.0.0/js/ui/toast.js';
 import { createPreferences } from './preferences.js';
 import { openCalendarRepository } from './data/storage.js';
 import { todayInZone,formatCivilDate } from './data/dates.js';
+import { createMonthController } from './calendar/month-controller.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
 const toast=createToast($('toast'));
 const routes = ['calendar','agenda','search','settings'];
 const views = {
-  month: ['Month view','The month grid and date navigation will be added in CAL-4.'],
+  month: null,
   week: ['Week view','The hourly scheduling grid will be added in CAL-6.'],
   day: ['Day view','The daily scheduling grid will be added in CAL-6.']
 };
@@ -33,20 +34,22 @@ function setView(view) {
   if(!Object.hasOwn(views,view))return;
   app.dataset.view=view;
   document.querySelectorAll('[data-view-target]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.viewTarget===view)));
-  [$('view-title').textContent,$('view-description').textContent]=views[view];
+  if(views[view])[$('view-title').textContent,$('view-description').textContent]=views[view];
+  monthController.setView(view);
 }
 document.querySelectorAll('[data-view-target]').forEach(btn=>btn.addEventListener('click',()=>setView(btn.dataset.viewTarget)));
 
-function showToday(){
-  // Date-only display labels use the CAL-3 civil-date foundation.
-  const today=todayInZone();
-  $('month-title').textContent=formatCivilDate(today,{month:'long',year:'numeric'});
-  $('today-date').textContent=formatCivilDate(today,{day:'numeric',month:'short'});
-  $('agenda-date').textContent=formatCivilDate(today,{weekday:'long',day:'numeric',month:'long'});
+const monthController=createMonthController({revealMonth:()=>{
+  if(app.dataset.route!=='calendar')setRoute('calendar');
+  if(app.dataset.view!=='month')setView('month');
+}});
+function refreshCalendar(){
+  $('agenda-date').textContent=formatCivilDate(todayInZone(),{weekday:'long',day:'numeric',month:'long'});
+  void monthController.refresh();
 }
-showToday();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)showToday();});
-window.addEventListener('focus',showToday);
+refreshCalendar();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalendar();});
+window.addEventListener('focus',refreshCalendar);
 $('version').textContent=APP.name+' v'+APP.version+' · Dashboard Core 1.0.0';
 
 const prefs=createPreferences();
@@ -121,18 +124,21 @@ async function setupOffline(){
 }
 setupOffline();
 
-// CAL-3 initialises the real empty record stores; no events or test records
-// are seeded. The repository will be used by Month view in CAL-4.
+// Read the local, indexed month data; never seed events or calendars.
 let calendarRepository=null;
 async function setupStorage(){
   try{
     calendarRepository=await openCalendarRepository({onStatus:status=>{
       calendarRepository=null;
       $('storage-status').textContent=status.message;
+      monthController.setRepository(null,status.message);
     }});
     $('storage-status').textContent='Ready on this device';
+    void monthController.setRepository(calendarRepository);
   }catch(e){
-    $('storage-status').textContent=e.message||'Calendar storage unavailable.';
+    const message=e.message||'Calendar storage unavailable.';
+    $('storage-status').textContent=message;
+    monthController.setRepository(null,message);
   }
 }
 setupStorage();

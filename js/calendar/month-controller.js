@@ -1,0 +1,215 @@
+import { browserTimeZone,todayInZone,formatCivilDate } from '../data/dates.js';
+import {
+  monthGrid,createMonthSelection,selectDate,moveMonth,moveSelection,canMoveMonth,
+  gridQuery,projectEvents,eventsOnDate,eventTimeLabel,layoutWeek,MIN_MONTH,MAX_MONTH,monthStart
+} from './month-model.js';
+
+const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown']);
+const safeColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:null;
+export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{}}={}){
+  const $=id=>doc.getElementById(id);
+  const mainGrid=$('month-grid'),miniGrid=$('mini-grid');
+  const el=(tag,className,text)=>{
+    const node=doc.createElement(tag);
+    if(className)node.className=className;
+    if(text!==undefined)node.textContent=text;
+    return node;
+  };
+  function color(node,value){const validated=safeColor(value);if(validated)node.style.setProperty('--event-color',validated);}
+  let zone=getZone();
+  let today=todayInZone(zone,clock());
+  let selection=createMonthSelection(today),grid=monthGrid(selection.month),activeView='month';
+  let repository=null,storageError=null,requestId=0;
+  let data={status:'loading',events:[],calendars:[],recurringPending:false,error:''};
+  const buttonFor=(root,date)=>root.querySelector('[data-date="'+date+'"]');
+  const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:null;
+  const labelCache=new Map();
+  const labelDate=date=>{
+    if(labelCache.has(date))return labelCache.get(date);
+    if(labelCache.size>=180)labelCache.delete(labelCache.keys().next().value);
+    const label=formatCivilDate(date,{weekday:'long',day:'numeric',month:'long',year:'numeric'});labelCache.set(date,label);return label;
+  };
+
+  function header(mini){
+    const row=el('div',mini?'mini-weekdays':'month-weekdays');
+    row.setAttribute('role','row');
+    for(const name of weekdays){
+      const cell=el('span','',mini?name[0]:name.slice(0,3));
+      cell.setAttribute('role','columnheader');cell.setAttribute('aria-label',name);row.append(cell);
+    }
+    return row;
+  }
+  function dayCell(day,index,mini,events){
+    const cell=el('div',mini?'mini-day':'month-day');
+    cell.setAttribute('role','gridcell');cell.setAttribute('aria-selected',String(day.date===selection.selectedDate));
+    cell.dataset.inMonth=String(day.inMonth);cell.dataset.weekend=String(day.weekend);
+    cell.style.setProperty('--day-column',String(index+1));
+    const button=el('button',mini?'mini-day-button':'month-day-button');
+    button.type='button';button.dataset.date=day.date;button.tabIndex=day.date===selection.selectedDate?0:-1;
+    if(monthStart(day.date)<MIN_MONTH||monthStart(day.date)>MAX_MONTH)button.disabled=true;
+    const isToday=day.date===today;
+    if(isToday)button.setAttribute('aria-current','date');
+    button.setAttribute('aria-label',labelDate(day.date)+(isToday?', today':'')+(data.status==='ready'?', '+events.length+' '+(events.length===1?'event':'events'):''));
+    button.append(el('span','date-number',String(day.day)));
+    if(events.length){
+      const indicators=el('span',mini?'mini-indicators':'month-indicators');indicators.setAttribute('aria-hidden','true');
+      // Mini calendar uses a single dot; the mobile grid represents each of
+      // the first events and a compact overflow count.
+      const max=mini?1:events.length>3?2:3;
+      for(const event of events.slice(0,max)){const dot=el('span','event-dot');color(dot,event.color);indicators.append(dot);}
+      if(!mini&&events.length>max)indicators.append(el('span','indicator-overflow',events.length-max>99?'99+':'+'+(events.length-max)));
+      button.append(indicators);
+    }
+    cell.append(button);
+    return cell;
+  }
+  function eventChip(segment){
+    const {event,startColumn,endColumn,lane,continuesBefore,continuesAfter}=segment;
+    const chip=el('div','month-event');
+    chip.setAttribute('aria-hidden','true');chip.title=event.title;
+    chip.dataset.continuesBefore=String(continuesBefore);chip.dataset.continuesAfter=String(continuesAfter);
+    chip.style.setProperty('--event-start',String(startColumn+1));chip.style.setProperty('--event-span',String(endColumn-startColumn+1));
+    chip.style.setProperty('--event-lane',String(lane+2));color(chip,event.color);
+    const dot=el('span','event-dot');color(dot,event.color);chip.append(dot);
+    if(!event.allDay&&!event.multiDay)chip.append(el('span','event-time',event.startTime));
+    chip.append(el('span','event-title',event.title));
+    return chip;
+  }
+  function paintGrid(root,mini,byDate){
+    const parts=[header(mini)];
+    for(const week of grid.weeks){
+      const row=el('div',mini?'mini-week':'month-week');row.setAttribute('role','row');
+      for(let i=0;i<week.length;i++)row.append(dayCell(week[i],i,mini,byDate.get(week[i].date)));
+      if(!mini){
+        const layout=layoutWeek(week,data.events);
+        for(const segment of layout.segments)row.append(eventChip(segment));
+        layout.hidden.forEach((count,column)=>{
+          if(!count)return;
+          const more=el('span','month-more','+'+count+' more');more.setAttribute('aria-hidden','true');
+          more.style.setProperty('--day-column',String(column+1));row.append(more);
+        });
+      }
+      parts.push(row);
+    }
+    root.replaceChildren(...parts);
+  }
+  function paintCalendars(){
+    const list=$('calendar-list'),status=$('calendar-list-status');
+    const items=[...data.calendars].sort((a,b)=>a.name.localeCompare(b.name,'en-GB')).map(calendar=>{
+      const item=el('li','calendar-list-item');const dot=el('span','event-dot');color(dot,calendar.color);dot.setAttribute('aria-hidden','true');
+      item.append(dot,el('span','calendar-list-name',calendar.name));return item;
+    });
+    list.replaceChildren(...items);
+    status.textContent=data.status==='error'?'Local calendars unavailable.':data.status==='loading'&&!items.length?'Loading calendars…':items.length?'':'No calendars yet.';
+    status.hidden=!status.textContent;
+  }
+  function paintAgenda(){
+    const date=selection.selectedDate,events=eventsOnDate(data.events,date);
+    $('day-heading').textContent=date===today?'Today':formatCivilDate(date,{weekday:'long'});
+    $('today-date').textContent=formatCivilDate(date,{day:'numeric',month:'long',year:'numeric'});
+    const count=$('day-count'),status=$('day-status');
+    count.hidden=data.status!=='ready'||!events.length;count.textContent=events.length+' '+(events.length===1?'event':'events');
+    const message=data.status==='error'?(data.error||'Calendar storage unavailable.'):data.status==='loading'?'Loading events…':events.length?'':'No events on this day.';
+    status.textContent=message;status.hidden=!message;
+    $('recurrence-note').hidden=!data.recurringPending;
+    $('day-events').replaceChildren(...events.map(event=>{
+      const item=el('li','day-event');const dot=el('span','event-dot');color(dot,event.color);dot.setAttribute('aria-hidden','true');
+      const content=el('div','day-event-content');content.append(el('strong','day-event-title',event.title),
+        el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName));
+      item.append(dot,content);return item;
+    }));
+  }
+  function paint(focusRoot=focusedRoot()){
+    const heading=formatCivilDate(selection.month,{month:'long',year:'numeric'});
+    $('month-title').textContent=heading;$('mini-month-title').textContent=heading;
+    const monthActive=activeView==='month';
+    $('previous-month').disabled=!monthActive||!canMoveMonth(selection,-1);
+    $('next-month').disabled=!monthActive||!canMoveMonth(selection,1);
+    $('mini-prev').disabled=!canMoveMonth(selection,-1);
+    $('mini-next').disabled=!canMoveMonth(selection,1);
+    $('today-button').dataset.active=String(selection.selectedDate===today);
+    mainGrid.hidden=!monthActive;$('view-placeholder').hidden=monthActive;
+    const byDate=new Map(grid.weeks.flatMap(week=>week.map(day=>[day.date,eventsOnDate(data.events,day.date)])));
+    paintGrid(mainGrid,false,byDate);paintGrid(miniGrid,true,byDate);paintAgenda();paintCalendars();
+    if(focusRoot&&!focusRoot.hidden)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:true});
+  }
+  async function reload(){
+    const id=++requestId,month=selection.month,viewZone=zone,viewGrid=grid,target=repository;
+    if(!target)return;
+    try{
+      const result=await target.queryDateWindow(gridQuery(viewGrid));
+      if(id!==requestId||target!==repository||month!==selection.month||viewZone!==zone)return;
+      const projection=projectEvents(result.events,result.calendars,viewGrid,viewZone);
+      data={status:'ready',events:projection.events,calendars:result.calendars,recurringPending:projection.recurringPending,error:''};
+      paint();
+    }catch(e){
+      if(id!==requestId||target!==repository||month!==selection.month||viewZone!==zone)return;
+      data={status:'error',events:[],calendars:[],recurringPending:false,error:e.message||'Could not read Calendar events.'};
+      paint();
+    }
+  }
+  function transition(next,focusRoot=null){
+    if(next===selection){if(focusRoot)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:true});return;}
+    const changed=next.month!==selection.month;selection=next;
+    if(changed){
+      grid=monthGrid(selection.month);requestId++;
+      data={status:storageError?'error':'loading',events:[],calendars:data.calendars,recurringPending:false,error:storageError||''};
+    }
+    paint(focusRoot);
+    if(changed&&repository)void reload();
+  }
+  function step(amount,fromMini=false){
+    if(fromMini)revealMonth();
+    transition(moveMonth(selection,amount));
+  }
+  function handleGrid(root,mini){
+    root.addEventListener('click',e=>{
+      const button=e.target.closest?.('[data-date]');
+      if(!button||!root.contains(button)||button.disabled)return;
+      if(mini)revealMonth();
+      transition(selectDate(selection,button.dataset.date),root);
+    });
+    root.addEventListener('keydown',e=>{
+      const button=e.target.closest?.('[data-date]');
+      if(!button||!root.contains(button)||!keys.has(e.key)||button.disabled||e.altKey||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();
+      if(mini)revealMonth();
+      transition(moveSelection(selection,e.key),root);
+    });
+  }
+  handleGrid(mainGrid,false);handleGrid(miniGrid,true);
+  $('previous-month').addEventListener('click',()=>step(-1));$('next-month').addEventListener('click',()=>step(1));
+  $('mini-prev').addEventListener('click',()=>step(-1,true));$('mini-next').addEventListener('click',()=>step(1,true));
+  function updateClock(){
+    const newZone=getZone(),newToday=todayInZone(newZone,clock()),wasToday=selection.selectedDate===today;
+    const zoneChanged=newZone!==zone,todayChanged=newToday!==today;
+    zone=newZone;today=newToday;
+    if(zoneChanged){requestId++;data={...data,status:storageError?'error':'loading',events:[],recurringPending:false};}
+    return {zoneChanged,todayChanged,wasToday};
+  }
+  $('today-button').addEventListener('click',()=>{
+    const previousMonth=selection.month,{zoneChanged}=updateClock();
+    revealMonth();transition(createMonthSelection(today));
+    if(zoneChanged&&previousMonth===selection.month&&repository)void reload();
+  });
+  paint(null);
+  return Object.freeze({
+    get selection(){return {...selection};},
+    setView(view){activeView=view;paint(null);},
+    setRepository(value,error=null){
+      requestId++;repository=value;storageError=error;
+      data={status:error?'error':'loading',events:[],calendars:[],recurringPending:false,error:error||''};
+      paint();if(repository)return reload();
+    },
+    refresh(){
+      const {zoneChanged,todayChanged,wasToday}=updateClock();
+      if(todayChanged&&wasToday){
+        const next=createMonthSelection(today),sameMonth=next.month===selection.month;
+        transition(next);
+        if(!sameMonth)return;
+      }else if(zoneChanged||todayChanged)paint();
+      if(repository)return reload();
+    }
+  });
+}

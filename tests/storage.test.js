@@ -152,3 +152,25 @@ test('IDB double: backup restore refuses unreadable existing recovery snapshot',
   await assert.rejects(repo.restore(preview),{code:'unreadable-recovery'});
   assert.deepEqual(await repo.snapshot(),before);assert.deepEqual(records.get('latest'),bad);
 });
+
+test('IDB double: indexed date-window returns only overlapping candidates, no schema upgrade',async()=>{
+  const {repo}=await fixture();
+  await repo.save('calendars',calendar());
+  const id=n=>'c0000000-0000-4000-8000-'+String(n).padStart(12,'0');
+  const add=(n,timing)=>repo.save('events',makeEvent({id:id(n),calendarId:C,title:'Window '+n,timing}));
+  await add(1,allDayTiming('2026-11-20','2026-11-30')); // touches start, excluded
+  await add(2,allDayTiming('2026-11-20','2026-12-02')); // long overlap
+  await add(3,allDayTiming('2027-01-03','2027-01-04')); // last displayed date
+  await add(4,allDayTiming('2027-01-04','2027-01-06')); // touches end, excluded
+  await add(5,timedTiming({timeZone:'UTC',startLocal:'2026-11-27T23:00',endLocal:'2026-11-28T00:00'}));
+  await add(6,timedTiming({timeZone:'UTC',startLocal:'2026-11-27T23:00',endLocal:'2026-11-28T01:00'})); // conservative envelope
+  await add(7,timedTiming({timeZone:'UTC',startLocal:'2027-01-06T00:00',endLocal:'2027-01-06T01:00'}));
+  await add(8,timedTiming({timeZone:'UTC',startLocal:'2026-12-01T10:00',endLocal:'2026-12-01T11:00'}));
+  const bounds={startDate:'2026-11-30',endDateExclusive:'2027-01-04',startInstant:'2026-11-28T00:00:00.000Z',endInstant:'2027-01-06T00:00:00.000Z'};
+  const result=await repo.queryDateWindow(bounds);
+  assert.deepEqual(result.events.map(e=>e.id).sort(),[id(2),id(3),id(6),id(8)]);
+  assert.equal(result.calendars[0].id,C);assert.equal(result.revision,9);
+  assert.equal(DB_VERSION,1);
+  await assert.rejects(repo.queryDateWindow({...bounds,endDateExclusive:'2027-05-04'}),{code:'invalid-window'});
+  await assert.rejects(repo.queryDateWindow({...bounds,endInstant:bounds.startInstant}),{code:'invalid-window'});
+});

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Calendar month display preview</title>
+<link rel="stylesheet" href="../../vendor/dashboard-core-1.0.0/css/core.css">
+<link rel="stylesheet" href="../../css/identity.css">
+<link rel="stylesheet" href="../../css/app.css">
+</head>
+<body class="ms-theme">
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<div class="app" data-view="month">
+<aside class="sidebar" aria-label="Preview sidebar">
+<div class="brand"><img src="../../assets/icon-192.png" alt="" width="38" height="38"><span>Calendar</span></div>
+<section class="sidebar-section mini-section" aria-label="Mini calendar">
+<div class="mini-toolbar"><h2 id="mini-month-title"></h2><div class="mini-navigation">
+<button class="ms-button mini-arrow" id="mini-prev" type="button" aria-label="Previous month"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+<button class="ms-button mini-arrow" id="mini-next" type="button" aria-label="Next month"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+</div></div><div id="mini-grid" class="mini-grid" role="grid" aria-labelledby="mini-month-title"></div>
+</section>
+<section class="sidebar-section calendars-section" aria-label="My calendars">
+<div class="section-label">My calendars</div><ul class="calendar-list" id="calendar-list"></ul><p id="calendar-list-status" role="status"></p>
+</section>
+</aside>
+<main>
+<header class="topbar"><div><h1>Month view preview</h1><p class="muted">Synthetic events, not saved to Calendar.</p></div></header>
+<div class="workspace">
+<section class="page" aria-label="Calendar">
+<div class="calendar-toolbar ms-toolbar"><div class="date-group"><h2 id="month-title"></h2>
+<div class="date-buttons" aria-label="Calendar month navigation">
+<button class="ms-button icon-button" id="previous-month" type="button" aria-label="Previous month"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+<button class="ms-button today-button" id="today-button" type="button">Today</button>
+<button class="ms-button icon-button" id="next-month" type="button" aria-label="Next month"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+</div></div></div>
+<div class="calendar-layout"><section class="calendar-surface" aria-label="Month view">
+<div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div><div id="view-placeholder" hidden></div>
+</section>
+<aside class="day-panel" aria-labelledby="day-heading">
+<div class="day-header"><div><h3 id="day-heading">Today</h3><p id="today-date" class="muted"></p></div><span id="day-count" class="day-count" hidden></span></div>
+<div id="day-status" class="day-empty" role="status">Loading events…</div><ul id="day-events" class="day-events" aria-label="Events on selected day"></ul>
+<p id="recurrence-note" class="panel-note" hidden>Recurring series are not displayed yet.</p>
+</aside></div>
+</section>
+</div>
+</main>
+</div>
+<script type="module" src="./month-preview.js"></script>
+</body></html>

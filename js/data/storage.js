@@ -5,7 +5,7 @@ import {
   DATA_VERSION,RECORD_STORES,SNAPSHOT_LIMITS,MAX_BACKUP_BYTES,DataError,validId,validRevision,
   validMeta,validDraft,validRecord,recordFromDraft,validSnapshot,validExceptionLink
 } from './model.js';
-import { validInstant } from './dates.js';
+import { validInstant,validCivilDate,addCivilDays } from './dates.js';
 
 export const DB_NAME='myspace-app-'+APP.id;
 export const DB_VERSION=1;
@@ -187,6 +187,51 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       return {records,nextAfter:rows.length>limit?records.at(-1).id:null,revision:m.revision};
     });
   }
+  // Read a bounded date window and the calendar metadata in one transaction.
+  // Timed bounds are conservative UTC envelopes supplied by the view; exact
+  // display-zone day coverage is determined by the pure projection layer.
+  async function queryDateWindow({startDate,endDateExclusive,startInstant,endInstant}={}){
+    if(!validCivilDate(startDate)||!validCivilDate(endDateExclusive)||startDate>=endDateExclusive||
+      !validInstant(startInstant)||!validInstant(endInstant)||startInstant>=endInstant)
+      fail('invalid-window','Invalid Calendar date window.');
+    let latest;
+    try{latest=addCivilDays(startDate,62);}catch{fail('invalid-window','Invalid Calendar date window.');}
+    if(endDateExclusive>latest||Date.parse(endInstant)-Date.parse(startInstant)>66*86400000||
+      startInstant>startDate+'T00:00:00.000Z'||endInstant<endDateExclusive+'T00:00:00.000Z')
+      fail('invalid-window','Calendar query exceeds the supported date-window bounds.');
+    if(!keyRange)fail('storage-unavailable','IndexedDB key ranges are unavailable.');
+    return transaction(db,[META,'calendars','events'],'readonly',async tx=>{
+      const m=await meta(tx),eventStore=store(tx,'events');
+      const calendars=await request(store(tx,'calendars').getAll(undefined,SNAPSHOT_LIMITS.calendars+1));
+      if(calendars.length>SNAPSHOT_LIMITS.calendars)fail('window-limit','Too many calendars for this view.');
+      if(calendars.some(c=>!validRecord('calendars',c)||c.revision>m.revision))
+        fail('unreadable-data','Saved calendars are unreadable or unsupported.');
+      const calendarIds=new Set(calendars.map(c=>c.id));
+      async function candidates(startIndex,endIndex,from,to,kind){
+        // Half-open overlaps: starts before end AND ends after start. Pick the
+        // smaller index scan instead of loading every historical/future event.
+        const upper=keyRange.upperBound(to,true),lower=keyRange.lowerBound(from,true);
+        const starts=eventStore.index(startIndex),ends=eventStore.index(endIndex);
+        const [a,b]=await Promise.all([request(starts.count(upper)),request(ends.count(lower))]);
+        const count=Math.min(a,b);
+        if(count>SNAPSHOT_LIMITS.events)fail('window-limit','Calendar has too many records to query this window safely.');
+        const rows=await request((a<=b?starts:ends).getAll(a<=b?upper:lower,count+1));
+        if(rows.length!==count||rows.some(e=>!validRecord('events',e)||e.revision>m.revision||
+          e.timing.kind!==kind||!calendarIds.has(e.calendarId)))
+          fail('unreadable-data','Saved event records are unreadable or inconsistent.');
+        return rows.filter(e=>kind==='all-day'?
+          e.timing.startDate<endDateExclusive&&e.timing.endDateExclusive>startDate:
+          e.timing.startInstant<endInstant&&e.timing.endInstant>startInstant);
+      }
+      const [allDay,timed]=await Promise.all([
+        candidates('startDate','endDateExclusive',startDate,endDateExclusive,'all-day'),
+        candidates('startInstant','endInstant',startInstant,endInstant,'timed')
+      ]);
+      const events=[...allDay,...timed];
+      if(events.length>5000)fail('window-limit','Too many events in this window to display safely.');
+      return {revision:m.revision,calendars,events};
+    });
+  }
   async function save(name,draft,{expectedRevision=null}={}){
     assertStore(name);
     // Clone once, so a caller cannot mutate the draft during an IDB request.
@@ -273,7 +318,7 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       return revision;
     });
   }
-  return Object.freeze({readRevision,get,page,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
+  return Object.freeze({readRevision,get,page,queryDateWindow,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
 }
 export async function openCalendarRepository(options={}){
   const db=await openDatabase(options);

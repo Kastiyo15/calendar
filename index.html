@@ -35,10 +35,18 @@
         <button class="ms-button nav-item" data-route-target="search" type="button" title="Search"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Search</span></button>
         <button class="ms-button nav-item" data-route-target="settings" type="button" title="Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Settings</span></button>
       </nav>
-      <div class="sidebar-section">
+      <section class="sidebar-section mini-section" id="mini-section" aria-label="Mini calendar">
+        <div class="mini-toolbar"><h2 id="mini-month-title"></h2><div class="mini-navigation">
+          <button class="ms-button mini-arrow" id="mini-prev" type="button" aria-label="Previous month"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
+          <button class="ms-button mini-arrow" id="mini-next" type="button" aria-label="Next month"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
+        </div></div>
+        <div id="mini-grid" class="mini-grid" role="grid" aria-labelledby="mini-month-title"></div>
+      </section>
+      <section class="sidebar-section calendars-section" aria-label="My calendars">
         <div class="section-label">My calendars</div>
-        <p>Calendar management will be available when events are introduced.</p>
-      </div>
+        <ul class="calendar-list" id="calendar-list"></ul>
+        <p id="calendar-list-status" role="status">Opening local calendars…</p>
+      </section>
       <div class="sidebar-footer">
         <span class="status-dot" aria-hidden="true"></span><span id="offline-status" role="status">Checking offline access…</span>
       </div>
@@ -60,10 +68,10 @@
           <div class="calendar-toolbar ms-toolbar">
             <div class="date-group">
               <h2 id="month-title"></h2>
-              <div class="date-buttons" aria-label="Date navigation (available in CAL-4)">
-                <button class="ms-button icon-button" type="button" aria-label="Previous period" disabled title="Date navigation arrives in CAL-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
-                <button class="ms-button today-button" type="button" disabled title="Date navigation arrives in CAL-4">Today</button>
-                <button class="ms-button icon-button" type="button" aria-label="Next period" disabled title="Date navigation arrives in CAL-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
+              <div class="date-buttons" aria-label="Calendar month navigation">
+                <button class="ms-button icon-button" id="previous-month" type="button" aria-label="Previous month" title="Previous month"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
+                <button class="ms-button today-button" id="today-button" type="button" title="Go to today">Today</button>
+                <button class="ms-button icon-button" id="next-month" type="button" aria-label="Next month" title="Next month"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
               </div>
             </div>
             <div class="view-switch" aria-label="Calendar view">
@@ -74,21 +82,25 @@
             </div>
           </div>
           <div class="calendar-layout">
-            <section class="calendar-surface" aria-label="Calendar view preview">
-              <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-              <div class="view-body">
-                <div class="grid-preview" aria-hidden="true"></div>
-                <div class="empty-state">
-                  <div class="empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg></div>
-                  <h3 id="view-title">Month view</h3>
-                  <p id="view-description">The month grid and date navigation will be added in CAL-4.</p>
+            <section class="calendar-surface" aria-label="Calendar view">
+              <div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div>
+              <div id="view-placeholder" hidden>
+                <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                <div class="view-body">
+                  <div class="grid-preview" aria-hidden="true"></div>
+                  <div class="empty-state">
+                    <div class="empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg></div>
+                    <h3 id="view-title">Week view</h3>
+                    <p id="view-description">The hourly scheduling grid will be added in CAL-6.</p>
+                  </div>
                 </div>
               </div>
             </section>
-            <aside class="day-panel" aria-label="Today's agenda preview">
-              <div class="day-header"><span>Today</span><span id="today-date"></span></div>
-              <div class="day-empty"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><p>Events will appear here when scheduling is available.</p></div>
-              <button class="ms-button agenda-link" type="button" data-route-target="agenda">Open agenda <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
+            <aside class="day-panel" aria-labelledby="day-heading">
+              <div class="day-header"><div><h3 id="day-heading">Today</h3><p id="today-date" class="muted"></p></div><span id="day-count" class="day-count" hidden></span></div>
+              <div id="day-status" class="day-empty" role="status">Loading events…</div>
+              <ul id="day-events" class="day-events" aria-label="Events on selected day"></ul>
+              <p id="recurrence-note" class="panel-note" hidden>Recurring series are not displayed until recurrence scheduling is implemented.</p>
             </aside>
           </div>
         </section>

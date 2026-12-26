@@ -36,6 +36,9 @@ run.addEventListener('click',async()=>{
     assert((await repo.get('events',record.id)).revision===record.revision,'Record missing after reopen');
     assert((await repo.snapshot()).data.exceptions.length===1,'Exception missing after reopen');
     log('PASS: calendar, event and exception persisted after reopen');
+    const window=await repo.queryDateWindow({startDate:'2026-03-23',endDateExclusive:'2026-04-06',startInstant:'2026-03-21T00:00:00.000Z',endInstant:'2026-04-08T00:00:00.000Z'});
+    assert(window.events.some(v=>v.id===record.id)&&window.calendars.some(v=>v.id===calendar.id),'Indexed date window did not return overlapping event');
+    log('PASS: indexed date-window query returns overlapping record');
     assert(resolveLocalDateTime(addLocalDays(timing.startLocal,1),timing.timeZone).instant==='2026-03-29T08:00:00.000Z','Wall-time DST change failed');
     log('PASS: local recurring time across UK DST boundary');
     const second=await open();

@@ -7,10 +7,11 @@ const error=(name,message='Synthetic IDB failure')=>Object.assign(new Error(mess
 const readKey=(v,keyPath)=>Array.isArray(keyPath)?keyPath.map(k=>readKey(v,k)):keyPath.split('.').reduce((x,k)=>x?.[k],v);
 const keyEqual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sort=(a,b)=>a<b?-1:a>b?1:0;
-export const keyRange={lowerBound:(value,open)=>({lower:value,open})};
+export const keyRange={lowerBound:(value,open)=>({lower:value,open}),upperBound:(value,open)=>({upper:value,open})};
 function matches(key,query){
   if(query===undefined)return true;
-  if(query&&Object.hasOwn(query,'lower'))return query.open?key>query.lower:key>=query.lower;
+  if(query&&Object.hasOwn(query,'lower'))return key!==undefined&&(query.open?key>query.lower:key>=query.lower);
+  if(query&&Object.hasOwn(query,'upper'))return key!==undefined&&(query.open?key<query.upper:key<=query.upper);
   return keyEqual(key,query);
 }
 export function createIndexedDBDouble(){
@@ -91,8 +92,8 @@ export function createIndexedDBDouble(){
               clear:()=>enqueue('clear',()=>{if(mode!=='readwrite')throw error('ReadOnlyError');copies.get(name).clear();}),
               index(indexName){
                 const idx=def.indexes.get(indexName);if(!idx)throw error('NotFoundError');
-                const found=q=>values().filter(v=>matches(readKey(v,idx.keyPath),q));
-                return {...idx,count:q=>enqueue('count',()=>found(q).length),get:q=>enqueue('indexGet',()=>found(q)[0])};
+                const found=q=>values().filter(v=>readKey(v,idx.keyPath)!==undefined&&matches(readKey(v,idx.keyPath),q));
+                return {...idx,count:q=>enqueue('count',()=>found(q).length),get:q=>enqueue('indexGet',()=>found(q)[0]),getAll:(q,count=Infinity)=>enqueue('indexGetAll',()=>found(q).sort((a,b)=>sort(readKey(a,idx.keyPath),readKey(b,idx.keyPath))).slice(0,count))};
               }
             };
           },

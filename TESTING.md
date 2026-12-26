@@ -1,3 +1,22 @@
+# CAL-4 verification
+
+## Completed automated tests
+- 46 tests (all previous CAL-2/CAL-3 regressions plus date-window/Month model, navigation controller and contrast checks).
+- Real civil month grid: 4/5/6 week months, Monday-start weeks, leap days, adjacent-month dates, preferred day clamping and year rollover. Keyboard arrows, Home/End and Page Up/Down. Today recalculates the current date and month. Mini-calendar, selected-day agenda and main grid stay synchronized.
+- Timed event projection across display zones and exact-midnight exclusive boundaries; all-day dates remain date-only; DST folds labelled explicitly. Multi-day lane packing across week boundaries and per-day overflow counts. Recurring masters are not represented as confirmed occurrences until CAL-8.
+- Indexed date-window overlap queries use existing indexes without an IndexedDB migration. Tests use a transaction double. The controller ignores stale query results, preserves selection, signals storage errors and refreshes on foreground/focus; tests use a DOM double. Event colours remain independent of theme; normal text contrast checked on the tinted event bars and muted adjacent dates.
+- No real browser executable was available in the implementation environment; native browser rendering, actual IndexedDB behavior and PWA reload remain manual checks.
+
+## Browser checks (pending)
+1. Apply this changes-only patch to the approved CAL-3 repository, serve/launch normally, and verify Settings → About → Calendar storage is ready. No sample records are created.
+2. Navigate previous/next across months (including February), click Today, click any date or adjacent-month date, and check main/mini-calendar headers and selected-day panel. Collapse/expand sidebar. Switch Week/Day to their existing previews and return to Month. New event is still intentionally disabled.
+3. Use Tab to focus the main grid, then Arrow keys, Home/End and Page Up/Down. Focus should remain on the selected date and selected-day panel should update; check visible focus and reduced-motion.
+4. Open `/calendar/tests/browser/month-preview.html` for the isolated in-memory visual fixture (December 2026). It never opens the record database. Select 15 December for overlapping events and overflow count; check spanning bars 4–8 Dec and 23 Dec–3 Jan, overnight event, and a different event time zone. Check 1440×900, 1024×768, 390×844 and 320×568; desktop bars should become mobile dots with all event titles in selected-day list. No unintended horizontal overflow or overlapping labels.
+5. Run `/calendar/tests/browser/storage.html` to verify native IndexedDB date-window lookup and prior CAL-3 persistence/restore checks in a temporary test database.
+6. Confirm standalone and embedded viewer, offline readiness, offline reload and navigation after the new worker activates. When replacing an old build, close old app tabs/viewers and reopen. No deployment performed.
+
+---
+
 # CAL-3 verification
 
 ## CAL-3 automated test results
@@ -34,7 +53,7 @@ Run `npm run check` and `npm test` to repeat the automated suite (Node 22+). Tes
 A browser executable was unavailable in the implementation environment. Browser layout, native CSP, service-worker and iframe behavior are not claimed as verified. Please use a disposable browser profile, not your production MySpace storage, to perform these checks:
 
 1. **Standalone/subpath:** serve the folder's parent with `python -m http.server 8000` and visit http://localhost:8000/calendar/. Confirm Calendar branding and no console errors/failed resources, no checklist or data entry. Confirm title, icon and theme.
-2. **Shell:** switch Month/Week/Day and verify the active pill moves, view heading updates, and buttons are keyboard-focusable. Calendar, Agenda, Search and Settings navigate reliably. Date navigation, new event and event search intentionally disabled; preview contains no actual event records.
+2. **Shell:** switch Month/Week/Day and verify the active pill moves, view heading updates, and buttons are keyboard-focusable. Calendar, Agenda, Search and Settings navigate reliably. Historical CAL-2 check: date navigation was intentionally disabled then; CAL-4 now enables genuine month navigation. New event and event search remain disabled; production contains no sample records.
 3. **Sidebar:** collapse/expand via the header or Settings, refresh, confirm preference persists. Open a second tab and confirm sidebar changes there; inspect Application → Local Storage for only Calendar's namespaced preference. Toggle with storage unavailable, confirm session-only behavior and warning; no delete or overwrite of malformed preference data.
 4. **Responsive:** desktop (1440×900 and 1024×768), mobile (390×844 and 320×568), and landscape. Confirm no horizontal overflow, visible touch nav, readable panels, mobile agenda beneath the preview, hidden desktop sidebar, and no overlap with safe-area insets. Keyboard Tab navigation, visible focus and reduced-motion settings.
 5. **Viewer:** visit http://localhost:8000/calendar/tests/browser/. Expect PASS for valid init. Click Reload frame (invalid init), expect PASS (no ready). Verify embedded safe area, then reopen/reload valid frame. When MySpace is available on same origin, register Calendar in a disposable profile and verify the hub viewer handshake.
