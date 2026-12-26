@@ -11,7 +11,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
 function fixture({now=()=>initial,getZone=()=> 'Europe/London'}={}){
   const {doc,nodes}=createDOMDouble(monthIds);
   let revealed=0,controller;
-  controller=createMonthController({doc,clock:now,getZone,revealMonth:()=>{revealed++;controller.setView('month');}});
+  controller=createMonthController({doc,clock:now,getZone,revealMonth:()=>{revealed++;}});
   return {doc,nodes,controller,revealed:()=>revealed};
 }
 function day(root,date){return root.querySelector('[data-date="'+date+'"]');}
@@ -31,8 +31,8 @@ test('controller: month/mini sync, date navigation, Today, selection and keyboar
   assert.equal(n['mini-month-title'].textContent,'January 2027');await tick();
   n['previous-month'].click();assert.equal(c.selection.month,'2026-12-01');
   n['today-button'].click();assert.equal(c.selection.selectedDate,'2026-12-26');assert.equal(n['day-heading'].textContent,'Today');
-  c.setView('week');assert(n['month-grid'].hidden);assert(!n['view-placeholder'].hidden);assert(n['previous-month'].disabled);
-  n['mini-next'].click();assert(!n['month-grid'].hidden);assert.equal(c.selection.month,'2027-01-01');assert(revealed()>=3);
+  c.setView('week');assert(n['month-grid'].hidden);assert(!n['timeline-view'].hidden);assert(!n['previous-month'].disabled);
+  n['mini-next'].click();assert(n['month-grid'].hidden);assert.equal(c.selection.month,'2027-01-01');assert(revealed()>=3);
 });
 test('controller: stale async month query cannot replace current month; event agenda and counts (DOM double)',async()=>{
   const {nodes:n,controller:c}=fixture();

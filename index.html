@@ -68,7 +68,7 @@
           <div class="calendar-toolbar ms-toolbar">
             <div class="date-group">
               <h2 id="month-title"></h2>
-              <div class="date-buttons" aria-label="Calendar month navigation">
+              <div class="date-buttons" aria-label="Calendar date navigation">
                 <button class="ms-button icon-button" id="previous-month" type="button" aria-label="Previous month" title="Previous month"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
                 <button class="ms-button today-button" id="today-button" type="button" title="Go to today">Today</button>
                 <button class="ms-button icon-button" id="next-month" type="button" aria-label="Next month" title="Next month"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
@@ -84,20 +84,13 @@
           <div class="calendar-layout">
             <section class="calendar-surface" aria-label="Calendar view">
               <div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div>
-              <div id="view-placeholder" hidden>
-                <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-                <div class="view-body">
-                  <div class="grid-preview" aria-hidden="true"></div>
-                  <div class="empty-state">
-                    <div class="empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg></div>
-                    <h3 id="view-title">Week view</h3>
-                    <p id="view-description">The hourly scheduling grid will be added in CAL-6.</p>
-                  </div>
-                </div>
+              <div id="timeline-view" class="timeline-view" hidden>
+                <p id="timeline-status" class="timeline-status" role="status" hidden></p>
+                <div id="timeline-scroll" class="timeline-scroll" role="region" aria-label="Hourly schedule"></div>
               </div>
             </section>
-            <aside class="day-panel" aria-labelledby="day-heading">
-              <div class="day-header"><div><h3 id="day-heading">Today</h3><p id="today-date" class="muted"></p></div><div class="day-heading-actions"><span id="day-count" class="day-count" hidden></span><button class="ms-button mini-arrow" id="day-new-event" type="button" aria-label="Add event on selected day" title="Add event on selected day" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div></div>
+            <aside class="day-panel" id="day-panel" aria-labelledby="day-heading">
+              <div class="day-header"><div><h3 id="day-heading" tabindex="-1">Today</h3><p id="today-date" class="muted"></p></div><div class="day-heading-actions"><span id="day-count" class="day-count" hidden></span><button class="ms-button mini-arrow" id="day-new-event" type="button" aria-label="Add event on selected day" title="Add event on selected day" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div></div>
               <div id="day-status" class="day-empty" role="status">Loading events…</div>
               <ul id="day-events" class="day-events" aria-label="Events on selected day"></ul>
               <p id="recurrence-note" class="panel-note" hidden>Recurring series are not displayed until recurrence scheduling is implemented.</p>
@@ -117,7 +110,7 @@
           <div class="section-heading"><h2>Preferences</h2></div>
           <section class="settings-section"><h3>Appearance</h3><div class="setting-row"><div><strong id="theme-name">Slate &amp; Ember</strong><p class="muted">Current theme</p></div><div class="swatches" aria-label="Theme palette"><span class="swatch bg"></span><span class="swatch surface"></span><span class="swatch accent"></span><span class="swatch secondary"></span><span class="swatch text"></span><span class="swatch muted-swatch"></span></div></div><div class="setting-row"><div><strong>Desktop sidebar</strong><p class="muted">Collapse to a compact navigation rail.</p></div><button id="sidebar-setting" class="ms-button" type="button" aria-pressed="false">Collapse</button></div><p class="muted setting-status" id="preferences-status" role="status"></p></section>
           <section class="settings-section" id="calendar-settings"><div class="settings-section-heading"><h3>Calendars</h3><button class="ms-button" id="settings-new-calendar" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New calendar</button></div><ul id="settings-calendar-list" class="settings-calendar-list"></ul><p id="settings-calendar-status" class="muted" role="status">Opening local calendars…</p></section>
-          <section class="settings-section"><h3>General</h3><div class="setting-row"><div><strong>Region</strong><p class="muted">Default calendar conventions for later scheduling features.</p></div><span class="muted">United Kingdom</span></div><div class="setting-row"><span>Week starts</span><span class="muted">Monday</span></div><div class="setting-row"><span>Time format</span><span class="muted">24-hour</span></div></section>
+          <section class="settings-section"><h3>General</h3><div class="setting-row"><div><strong>Region</strong><p class="muted">Calendar display conventions.</p></div><span class="muted">United Kingdom</span></div><div class="setting-row"><span>Week starts</span><span class="muted">Monday</span></div><div class="setting-row"><span>Time format</span><span class="muted">24-hour</span></div></section>
           <section class="settings-section"><h3>About</h3><div class="setting-row"><span id="version"></span><span id="offline-setting" class="muted"></span></div><div class="setting-row"><span>Calendar storage</span><span id="storage-status" class="muted" role="status">Opening local storage…</span></div><p class="muted">Calendar data and interface preferences stay on this device. Events and calendars can be managed locally. Recurrence, reminders, backup controls and integrations are scheduled for later batches.</p></section>
         </section>
       </div>

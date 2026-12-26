@@ -15,7 +15,7 @@ const session='12345678-1234-4234-8234-123456789abc';
 test('public identity, capability flags, PWA scope and generated theme align',async()=>{
   const manifest=JSON.parse(await read('app.json')),pwa=JSON.parse(await read('manifest.webmanifest'));
   assert(validateManifest(manifest));assert.deepEqual(manifest,APP);
-  assert.equal(APP.id,'calendar');assert.equal(APP.version,'0.4.0');
+  assert.equal(APP.id,'calendar');assert.equal(APP.version,'0.5.0');
   assert.deepEqual(APP.capabilities,{embedded:true,viewerProtocol:true,offline:true,localWidgets:false});
   assert.deepEqual(APP.widgets,[]);
   assert.equal(resolveEntry('https://example.test/calendar/',APP,'calendar'),'https://example.test/calendar/');
@@ -46,12 +46,12 @@ test('theme checks WCAG contrast for normal text, focus and interactive boundari
     }
   }
 });
-test('month event labels and adjacent-day text retain contrast with independent calendar colours',()=>{
+test('month and hourly event labels and adjacent-day text retain contrast with independent calendar colours',()=>{
   const rgb=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16));
   const mix=(foreground,back,weight)=>'#'+rgb(foreground).map((v,i)=>Math.round(v*weight+rgb(back)[i]*(1-weight)).toString(16).padStart(2,'0')).join('');
   for(const {colors:c} of Object.values(theme.presets)){
     for(const color of ['#FFFFFF','#000000','#FF0000','#00FF00','#0000FF']){
-      assert(ratio(c.text,mix(color,c.surface,.13))>=4.5,'Event text fails on '+color);
+      for(const weight of [.13,.18])assert(ratio(c.text,mix(color,c.surface,weight))>=4.5,'Event text fails on '+color+' at '+weight);
     }
     assert(ratio(mix(c.muted,c.background,.85),c.background)>=4.5);
     assert(ratio(mix(c.muted,c.sidebar,.85),c.sidebar)>=4.5);

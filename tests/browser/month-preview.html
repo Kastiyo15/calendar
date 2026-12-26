@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'">
-<title>Calendar month display preview</title>
+<title>Calendar schedule preview</title>
 <link rel="stylesheet" href="../../vendor/dashboard-core-1.0.0/css/core.css">
 <link rel="stylesheet" href="../../css/identity.css">
 <link rel="stylesheet" href="../../css/app.css">
@@ -27,17 +27,17 @@
 </section>
 </aside>
 <main>
-<header class="topbar"><div><h1>Month view preview</h1><p class="muted">Synthetic events, not saved to Calendar.</p></div></header>
+<header class="topbar"><div><h1>Calendar view preview</h1><p class="muted">Synthetic events, not saved to Calendar.</p></div></header>
 <div class="workspace">
 <section class="page" aria-label="Calendar">
 <div class="calendar-toolbar ms-toolbar"><div class="date-group"><h2 id="month-title"></h2>
-<div class="date-buttons" aria-label="Calendar month navigation">
+<div class="date-buttons" aria-label="Calendar date navigation">
 <button class="ms-button icon-button" id="previous-month" type="button" aria-label="Previous month"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
 <button class="ms-button today-button" id="today-button" type="button">Today</button>
 <button class="ms-button icon-button" id="next-month" type="button" aria-label="Next month"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
-</div></div></div>
-<div class="calendar-layout"><section class="calendar-surface" aria-label="Month view">
-<div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div><div id="view-placeholder" hidden></div>
+</div></div><div class="view-switch" aria-label="Calendar view"><span class="view-indicator" aria-hidden="true"></span><button class="ms-button" type="button" data-view-target="month" aria-pressed="true">Month</button><button class="ms-button" type="button" data-view-target="week" aria-pressed="false">Week</button><button class="ms-button" type="button" data-view-target="day" aria-pressed="false">Day</button></div></div>
+<div class="calendar-layout"><section class="calendar-surface" aria-label="Calendar view">
+<div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div><div id="timeline-view" class="timeline-view" hidden><p id="timeline-status" class="timeline-status" role="status" hidden></p><div id="timeline-scroll" class="timeline-scroll" role="region" aria-label="Hourly schedule"></div></div>
 </section>
 <aside class="day-panel" aria-labelledby="day-heading">
 <div class="day-header"><div><h3 id="day-heading">Today</h3><p id="today-date" class="muted"></p></div><span id="day-count" class="day-count" hidden></span></div>

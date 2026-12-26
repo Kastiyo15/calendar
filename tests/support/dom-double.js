@@ -4,11 +4,12 @@ export function createDOMDouble(ids){
   function matches(el,selector){
     if(selector==='[data-date]')return typeof el.dataset.date==='string';
     if(selector==='.page')return !!el.inPage;
+    if(selector.startsWith('.'))return el.className?.split(' ').includes(selector.slice(1));
     const m=/^\[data-date="([^"]+)"\]$/.exec(selector);
     return !!m&&el.dataset.date===m[1];
   }
   class Element {
-    dataset={};attrs=new Map();children=[];hidden=false;textContent='';value='';checked=false;isConnected=true;open=false;listeners={};style={values:{},setProperty(k,v){this.values[k]=v;}};
+    dataset={};attrs=new Map();children=[];hidden=false;className='';textContent='';scrollTop=0;scrollLeft=0;value='';checked=false;isConnected=true;open=false;listeners={};style={values:{},setProperty(k,v){this.values[k]=v;}};
     constructor(tag='div'){this.tagName=tag.toUpperCase();this.ownerDocument=doc;}
     setAttribute(k,v){this.attrs.set(k,String(v));}
     getAttribute(k){return this.attrs.get(k)??null;}
@@ -36,4 +37,4 @@ export function createDOMDouble(ids){
   doc.hidden=false;
   return {doc,win,nodes,make};
 }
-export const monthIds=['month-grid','mini-grid','month-title','mini-month-title','previous-month','next-month','mini-prev','mini-next','today-button','view-placeholder','day-heading','today-date','day-count','day-status','day-events','calendar-list','calendar-list-status','recurrence-note'];
+export const monthIds=['month-grid','mini-grid','month-title','mini-month-title','previous-month','next-month','mini-prev','mini-next','today-button','timeline-view','timeline-scroll','timeline-status','day-heading','today-date','day-count','day-status','day-events','calendar-list','calendar-list-status','recurrence-note'];

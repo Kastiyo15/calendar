@@ -1,4 +1,5 @@
 import { bindDialog } from '../../vendor/dashboard-core-1.0.0/js/ui/dialog.js';
+import {slotDefaults} from './schedule-model.js';
 import { browserTimeZone } from '../data/dates.js';
 import {
   CALENDAR_COLORS,newEventForm,eventToForm,eventDraftFromForm,toggleAllDay,foldChoices,
@@ -109,7 +110,7 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
     active.initial=JSON.stringify(read());
     controllers[kind].open(trigger);
   }
-  async function openEvent({id=null,date,calendarId=null,trigger=doc.activeElement}={}){
+  async function openEvent({id=null,date,calendarId=null,slot=null,trigger=doc.activeElement}={}){
     if(active||opening||closedSessions.size)return;
     opening=true;
     try{
@@ -118,10 +119,11 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
       if(getRepository()!==repo)throw Error('Calendar storage changed. Try again.');
       if(id&&!original)throw Error('This event no longer exists. Refresh the calendar.');
       if(!calendars.length&&!id){
-        start('calendar',newCalendarForm(),null,trigger,{continuation:{date,trigger}});
+        start('calendar',newCalendarForm(),null,trigger,{continuation:{date,slot,trigger}});
         return;
       }
-      const form=original?eventToForm(original,getZone()):newEventForm(date,chooseCalendar(calendars,calendarId,getHiddenIds()),getZone());
+      const zone=getZone();
+      const form=original?eventToForm(original,zone):{...newEventForm(date,chooseCalendar(calendars,calendarId,getHiddenIds()),zone),...(slot?slotDefaults(date,slot,zone):{})};
       if(!calendars.some(c=>c.id===form.calendarId))throw Error('The event calendar is unavailable.');
       start('event',form,original,trigger,{calendars});
     }catch(e){if(active&&!$(active.kind+'-dialog').open)active=null;notify(message(e));}

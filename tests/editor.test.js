@@ -52,12 +52,13 @@ test('editors + IDB double: first calendar, event create/edit, stale write and g
   const {doc,nodes:n,make}=createDOMDouble(EDITOR_IDS);
   const mutations=[],messages=[];
   const editors=createEditors({doc,getRepository:()=>repo,getZone:()=> 'Europe/London',onMutation:m=>mutations.push(m),notify:m=>messages.push(m)});
-  await editors.openEvent({date:'2026-12-26',trigger:make()});
+  await editors.openEvent({date:'2026-12-26',slot:{minute:1410},trigger:make()});
   assert(n['calendar-dialog'].open);assert(!n['event-dialog'].open);
   n['calendar-name'].value='Personal';n['calendar-form'].emit('submit');await tick();await tick();
   assert(n['event-dialog'].open,JSON.stringify({messages,error:n['calendar-error'].textContent,mutations}));assert(!n['calendar-dialog'].open);
   const {records:[cal]}=await repo.listCalendars();
   assert.equal(n['event-calendar'].value,cal.id);
+  assert.equal(n['event-start-time'].value,'23:30');assert.equal(n['event-end-date'].value,'2026-12-27');assert.equal(n['event-end-time'].value,'00:30');
   n['event-title'].value='Test event';n['event-form'].emit('submit');await tick();
   assert(!n['event-dialog'].open);
   const [event]=(await repo.snapshot()).data.events;

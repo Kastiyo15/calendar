@@ -4,10 +4,13 @@ import {
   gridQuery,projectEvents,eventsOnDate,eventTimeLabel,layoutWeek,MIN_MONTH,MAX_MONTH,monthStart
 } from './month-model.js';
 
+import {createScheduleView} from './schedule-view.js';
+import {viewHeading,moveView} from './schedule-model.js';
+
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown']);
 const safeColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:null;
-export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null}={}){
+export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null}={}){
   const $=id=>doc.getElementById(id);
   const mainGrid=$('month-grid'),miniGrid=$('mini-grid');
   const el=(tag,className,text)=>{
@@ -25,6 +28,14 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   let hiddenIds=new Set();
   const visibleEvents=()=>data.events.filter(event=>!hiddenIds.has(event.calendarId));
   const buttonFor=(root,date)=>root.querySelector('[data-date="'+date+'"]');
+  const scheduleRoot=$('timeline-view');
+  const schedule=createScheduleView({doc,root:scheduleRoot,scroller:$('timeline-scroll'),status:$('timeline-status'),
+    onSelect:(date,target)=>{transition(selectDate(selection,date));if(target==='agenda'){onShowAgenda?.();$('day-heading').focus?.({preventScroll:false});}else schedule.focusSelected();},
+    onCreate:onCreateEvent?(date,slot,trigger)=>{
+      if(date!==selection.selectedDate){transition(selectDate(selection,date));trigger=schedule.slot(date,slot)??trigger;}
+      onCreateEvent(date,slot,trigger);
+    }:null,
+    onEdit:onEditEvent});
   const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:null;
   const labelCache=new Map();
   const labelDate=date=>{
@@ -148,17 +159,22 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     }));restore?.focus({preventScroll:true});
   }
   function paint(focusRoot=focusedRoot()){
-    const heading=formatCivilDate(selection.month,{month:'long',year:'numeric'});
-    $('month-title').textContent=heading;$('mini-month-title').textContent=heading;
+    $('month-title').textContent=viewHeading(activeView,selection);
+    $('mini-month-title').textContent=formatCivilDate(selection.month,{month:'long',year:'numeric'});
     const monthActive=activeView==='month';
-    $('previous-month').disabled=!monthActive||!canMoveMonth(selection,-1);
-    $('next-month').disabled=!monthActive||!canMoveMonth(selection,1);
+    for(const [id,amount,word] of [['previous-month',-1,'Previous'],['next-month',1,'Next']]){
+      const button=$(id);button.disabled=moveView(selection,activeView,amount)===selection;
+      const label=word+' '+activeView;button.setAttribute('aria-label',label);button.title=label;
+    }
     $('mini-prev').disabled=!canMoveMonth(selection,-1);
     $('mini-next').disabled=!canMoveMonth(selection,1);
     $('today-button').dataset.active=String(selection.selectedDate===today);
-    mainGrid.hidden=!monthActive;$('view-placeholder').hidden=monthActive;
-    const byDate=new Map(grid.weeks.flatMap(week=>week.map(day=>[day.date,eventsOnDate(visibleEvents(),day.date)])));
-    paintGrid(mainGrid,false,byDate);paintGrid(miniGrid,true,byDate);paintAgenda();paintCalendars();
+    mainGrid.hidden=!monthActive;
+    const shown=visibleEvents();
+    const byDate=new Map(grid.weeks.flatMap(week=>week.map(day=>[day.date,eventsOnDate(shown,day.date)])));
+    if(monthActive)paintGrid(mainGrid,false,byDate);
+    paintGrid(miniGrid,true,byDate);paintAgenda();paintCalendars();
+    schedule.paint({view:activeView,selectedDate:selection.selectedDate,today,zone,events:shown,dataStatus:data.status,error:data.error,recurringPending:data.recurringPending,ready:!!repository&&!!onCreateEvent,now:clock()});
     if(focusRoot&&!focusRoot.hidden)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:true});
   }
   async function reload(){
@@ -188,7 +204,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   }
   function step(amount,fromMini=false){
     if(fromMini)revealMonth();
-    transition(moveMonth(selection,amount));
+    transition(fromMini?moveMonth(selection,amount):moveView(selection,activeView,amount));
   }
   function handleGrid(root,mini){
     root.addEventListener('click',e=>{
@@ -217,16 +233,18 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   }
   $('today-button').addEventListener('click',()=>{
     const previousMonth=selection.month,{zoneChanged}=updateClock();
-    revealMonth();transition(createMonthSelection(today));
+    revealMonth();transition(createMonthSelection(today));schedule.jumpToNow?.(clock());
     if(zoneChanged&&previousMonth===selection.month&&repository)void reload();
   });
   paint(null);
   return Object.freeze({
     get selection(){return {...selection};},
     showDate(date){revealMonth();transition(selectDate(selection,date));},
-    focusSelectedDate(){if(!mainGrid.hidden)buttonFor(mainGrid,selection.selectedDate)?.focus({preventScroll:true});},
+    focusSelectedDate(){if(!mainGrid.hidden)buttonFor(mainGrid,selection.selectedDate)?.focus({preventScroll:true});else schedule.focusSelected();},
     setHiddenCalendars(ids){hiddenIds=new Set(ids);paint();},
-    setView(view){activeView=view;paint(null);},
+    get view(){return activeView;},
+    setView(view){if(!['month','week','day'].includes(view))return;activeView=view;paint(null);},
+    tick(){const now=clock();if(todayInZone(getZone(),now)!==today||getZone()!==zone)return this.refresh();if(activeView!=='month')schedule.tick(now);},
     setRepository(value,error=null){
       requestId++;repository=value;storageError=error;
       data={status:error?'error':'loading',events:[],calendars:[],recurringPending:false,error:error||''};

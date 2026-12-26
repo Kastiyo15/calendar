@@ -26,9 +26,9 @@ test('shell controller switches views/routes, saves sidebar and reports scoped o
   assert.equal(nodes['offline-status'].textContent,'Offline shell ready');
   assert.equal(nodes['storage-status'].textContent,'IndexedDB is unavailable in this browser.');
   assert.equal(nodes['day-status'].textContent,'IndexedDB is unavailable in this browser.');
-  assert(!nodes['month-grid'].hidden);assert(nodes['view-placeholder'].hidden);
+  assert(!nodes['month-grid'].hidden);assert(nodes['timeline-view'].hidden);
   assert.deepEqual(calls,[['./sw.js',{scope:'./'}]]);
-  views[1].click();assert.equal(nodes.app.dataset.view,'week');assert.equal(nodes['view-title'].textContent,'Week view');assert.equal(views[1].getAttribute('aria-pressed'),'true');assert.equal(views[0].getAttribute('aria-pressed'),'false');
+  views[1].click();assert.equal(nodes.app.dataset.view,'week');assert(!nodes['timeline-view'].hidden);assert(nodes['month-grid'].hidden);assert.equal(views[1].getAttribute('aria-pressed'),'true');assert.equal(views[0].getAttribute('aria-pressed'),'false');
   nav[2].click();
   assert.equal(nodes.app.dataset.route,'agenda');assert(nodes['calendar-page'].hidden);assert(!nodes['agenda-page'].hidden);assert.equal(nav[2].getAttribute('aria-current'),'page');assert.equal(nav[3].getAttribute('aria-current'),'page');
   back.click();assert.equal(doc.activeElement,nodes.main);assert(!nodes['calendar-page'].hidden);

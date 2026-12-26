@@ -12,11 +12,7 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const toast=createToast($('toast'));
 const routes = ['calendar','agenda','search','settings'];
-const views = {
-  month: null,
-  week: ['Week view','The hourly scheduling grid will be added in CAL-6.'],
-  day: ['Day view','The daily scheduling grid will be added in CAL-6.']
-};
+const views = ['month','week','day'];
 
 function setRoute(route, trigger) {
   if(!routes.includes(route))return;
@@ -33,10 +29,9 @@ function setRoute(route, trigger) {
 }
 document.querySelectorAll('[data-route-target]').forEach(btn=>btn.addEventListener('click',()=>setRoute(btn.dataset.routeTarget,btn)));
 function setView(view) {
-  if(!Object.hasOwn(views,view))return;
+  if(!views.includes(view))return;
   app.dataset.view=view;
   document.querySelectorAll('[data-view-target]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.viewTarget===view)));
-  if(views[view])[$('view-title').textContent,$('view-description').textContent]=views[view];
   monthController.setView(view);
 }
 document.querySelectorAll('[data-view-target]').forEach(btn=>btn.addEventListener('click',()=>setView(btn.dataset.viewTarget)));
@@ -48,13 +43,13 @@ let visibilityQueue=Promise.resolve();
 const visibilityOverrides=new Map();
 const monthController=createMonthController({revealMonth:()=>{
   if(app.dataset.route!=='calendar')setRoute('calendar');
-  if(app.dataset.view!=='month')setView('month');
 },onEditEvent:(id,trigger)=>void editors.openEvent({id,trigger}),
+onCreateEvent:(date,slot,trigger)=>void editors.openEvent({date,slot,trigger}),onShowAgenda:()=>$('day-panel')?.scrollIntoView?.({block:'nearest'}),
 onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility});
 const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,
   notify:message=>toast.show(message),onMutation:handleMutation,focusFallback:kind=>{
     if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
-    else if(kind==='event'&&app.dataset.route==='calendar'&&app.dataset.view==='month')monthController.focusSelectedDate();
+    else if(kind==='event'&&app.dataset.route==='calendar')monthController.focusSelectedDate();
     else $('new-event').focus({preventScroll:true});
   }});
 const managementButtons=['new-event','day-new-event','sidebar-new-calendar','settings-new-calendar'];
@@ -128,13 +123,13 @@ async function handleMutation({kind,action,record}){
     const timing=record.timing,zone=browserTimeZone(),selected=monthController.selection.selectedDate;
     const first=timing.kind==='all-day'?timing.startDate:civilDateInZone(timing.startInstant,zone);
     const last=timing.kind==='all-day'?addCivilDays(timing.endDateExclusive,-1):civilDateInZone(new Date(Date.parse(timing.endInstant)-1).toISOString(),zone);
-    if(selected<first||selected>last||app.dataset.route!=='calendar'||app.dataset.view!=='month')monthController.showDate(selected>=first&&selected<=last?selected:first);
+    if(selected<first||selected>last||app.dataset.route!=='calendar')monthController.showDate(selected>=first&&selected<=last?selected:first);
   }
   if(kind==='calendar'&&action==='delete'&&hiddenIds.includes(record.id))changeVisibility(record.id,true);
   try{changes?.postMessage({type:'changed'});}catch{}
   await Promise.all([monthController.refresh(),refreshCatalog()]);
   if(!editors.isOpen&&document.activeElement===document.body){
-    if(app.dataset.route==='calendar'&&app.dataset.view==='month')monthController.focusSelectedDate();
+    if(app.dataset.route==='calendar')monthController.focusSelectedDate();
     else if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
   }
 }
@@ -142,6 +137,7 @@ loadVisibility();refreshCalendar();
 window.addEventListener('storage',e=>{if(e.key===visibility.key||e.key===null)loadVisibility();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadVisibility();refreshCalendar();}});
 window.addEventListener('focus',()=>{loadVisibility();refreshCalendar();});
+window.setInterval?.(()=>{if(!document.hidden)monthController.tick();},60000);
 $('version').textContent=APP.name+' v'+APP.version+' · Dashboard Core 1.0.0';
 
 const prefs=createPreferences();

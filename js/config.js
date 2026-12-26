@@ -4,7 +4,7 @@ export const APP = Object.freeze({
   "id": "calendar",
   "name": "Calendar",
   "description": "Personal calendar and planner",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "entry": "./",
   "icon": "calendar-days",
   "category": "organisation",

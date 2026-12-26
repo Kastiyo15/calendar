@@ -1,3 +1,20 @@
+# CAL-6 verification
+
+## Automated
+- Run `npm run check && npm test`. New tests cover view-specific navigation, headings, week/year rollover, wall-clock periods in London and Lord Howe, Kathmandu offset, Samoa skipped day, cross-zone and midnight clipping, spring/fall event splitting, connected overlap clusters, overflow, all-day spans, slot defaults and keyboard/focus/controller behavior.
+- The existing first-calendar and CRUD integration test now exercises a 23:30 timed slot and midnight rollover through the calendar creation handoff. An app-level DOM/IDB double verifies a Day slot creates a real stored event, the Week block opens for editing and the active view survives both commits. All 60 automated tests pass.
+- Native browser rendering was not verified: the available Chromium launcher points to a missing browser binary. The synthetic Month/Week/Day fixture at `/calendar/tests/browser/month-preview.html` is read-only and never opens IndexedDB. Use it and the real app in a disposable browser profile for acceptance.
+
+## Browser acceptance (disposable profile)
+1. Switch Month → Week → Day on a selected day, navigate backward/forward, across months/year, select mini-calendar dates, and click Today. Confirm the period heading and selected-day agenda match, and Today retains the view. Verify date navigation and event editor saves preserve the active view.
+2. In the fixture, compare the all-day span, overlapping afternoon events and cross-midnight event. Test 1440×900, 1024×768, 390×844 and 320×568. Week should scroll horizontally within its own surface; the shared hour gutter and day/all-day header must stay aligned vertically and horizontally. Day should fill the available width. Check text truncation, event clipping and no page-wide horizontal overflow.
+3. In the real app, click an empty 09:30 and 23:30 slot (including a fresh-profile calendar creation handoff), and click an all-day cell. Save, edit and delete events, verify both grids and the agenda reflect committed changes; hide/show a calendar.
+4. Create simultaneous and successive short events, including more than three overlapping events in Week and more than five in Day; verify the explicit +more control opens the complete selected-day agenda, and no hidden event is lost.
+5. Set the disposable browser's display zone to Europe/London. On 29 March 2026 the missing 01:00 hour should be marked and its slots disabled; on 25 October 2026 the repeated 01:00 hour is marked and the editor requires the occurrence choice. A spanning event splits at the transition; exact midnight ends remain exclusive. Check a current-day line updates after a minute without scroll jumps.
+6. Tab to the timed grid and move through slots with arrows; verify Enter opens the correct date/time, Escape/Close returns focus, and event/overflow buttons are keyboard accessible. Check offline after the updated shell is active and repeat cal-5 storage tests. No production data should be used or cleared.
+
+---
+
 # CAL-5 verification
 
 ## Automated

@@ -1,12 +1,12 @@
-# Calendar — CAL-5
-Calendar is a new, standalone MySpace application. This release retains the approved shell and CAL-3 data foundations, and implements the first live scheduling view: Month. Navigate months, select dates, view the synchronized mini-calendar and selected-day agenda, and display stored non-recurring events. CAL-5 adds event creation, editing and deletion, category calendars with independent colours, and persisted visibility. The app does not seed sample data.
+# Calendar — CAL-6
+Calendar is a new, standalone MySpace application. This release retains the approved shell and CAL-3 data foundations, and builds on the live Month scheduling view. Navigate months, select dates, view the synchronized mini-calendar and selected-day agenda, and display stored non-recurring events. CAL-5 adds event creation, editing and deletion, category calendars with independent colours, and persisted visibility. CAL-6 adds the functional Week and Day hourly schedules. The app does not seed sample data.
 
 ## Run and deploy
 - Extract this archive, then upload the **contents of the calendar folder** (including hidden .github files) into a new GitHub repository named `calendar`. Do not overwrite MySpace, Dashboard Core or the template.
 - For local testing, from the parent of the calendar folder run `python -m http.server 8000`, then open `http://localhost:8000/calendar/`. Use HTTP(S), not file://. Node 22+ is required for build/tests only. There are no runtime dependencies to install.
 - Run `npm run check` and `npm test`. A GitHub Actions check workflow is included.
 - Enable GitHub Pages from the intended branch/root only after checking TESTING.md. For MySpace registration use the deployed **same-origin** Calendar directory URL (e.g. https://YOUR-USERNAME.github.io/calendar/), ID `calendar`. Use Settings → General → Registered apps in MySpace when ready and select Calendar in the tile settings. Actual MySpace registration and widget publication belong to CAL-12; no changes to MySpace are included here.
-- The local test parent is at `/calendar/tests/browser/`. It validates a same-origin frame handshake. Native IndexedDB checks are at `/calendar/tests/browser/storage.html` and run only against a temporary isolated test database. A visual event-layout fixture is available at `/calendar/tests/browser/month-preview.html`; it uses temporary in-memory synthetic events only. The test directory can be excluded from a production hosting build.
+- The local test parent is at `/calendar/tests/browser/`. It validates a same-origin frame handshake. Native IndexedDB checks are at `/calendar/tests/browser/storage.html` and run only against a temporary isolated test database. A visual Month/Week/Day event-layout fixture is available at `/calendar/tests/browser/month-preview.html`; it uses temporary in-memory synthetic events only. The test directory can be excluded from a production hosting build.
 
 ## Theme
 Edit **theme.json**; it is the source of truth for Slate & Ember. The default preset has the six approved colours, derived supporting semantic tokens, and a distinct status/focus palette. Event/calendar colours are not derived from the app theme; choose a preset or custom colour in the calendar editor.
@@ -17,12 +17,12 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 - Original Dashboard App Template (INF-5), with **Dashboard Core 1.0.0** vendored byte-for-byte from the attached release.
 - `app.json`: public v1 manifest. ID calendar, embedded/viewer/offline capabilities enabled; widgets false and empty.
 - `js/app.js`: shell state, accessible navigation, view switching, calendar repository and offline status.
-- `js/calendar/`: pure month selection/grid/projection, the live month controller, reusable native-dialog event/calendar editors and independently persisted visibility. Date queries read existing IndexedDB indexes transactionally; no database version change.
+- `js/calendar/`: pure month selection/grid/projection, the live calendar controller, 24-hour schedule model/renderer, reusable native-dialog event/calendar editors and independently persisted visibility. Date queries read existing IndexedDB indexes transactionally; no database version change.
 - `js/viewer.js`: template viewer handshake, unchanged. Accepts supported exact-origin parent init, responds with the same app/session, applies embedded safe-area class.
 - `js/preferences.js`: small UI preferences via Core's local store and Web Locks. Sidebar preferences use `myspace.app.calendar.preferences.v1`; visibility uses `myspace.app.calendar.visibility.v1`. Read/coordination errors never overwrite unreadable storage; the sidebar still changes for this tab only and displays a warning.
 - `myspace-app-calendar`: IndexedDB v1, with separate calendars, events, exceptions, metadata and recovery stores. No dummy records are created.
 - `js/data/`: validated data model, civil/date/time-zone helpers and transactional repository. See [DATA_MODEL.md](DATA_MODEL.md) for schema and API details.
-- `css/app.css`: desktop/mobile layouts, motion and Core semantic token overrides. The Month grid and selected-day agenda display real stored non-recurring events. Week/Day, the dedicated Agenda view, and Search remain structural previews.
+- `css/app.css`: desktop/mobile layouts, motion and Core semantic token overrides. Month, Week, Day and the selected-day agenda display real stored non-recurring events. The dedicated Agenda view and Search remain structural previews.
 - `tools/build.mjs`, `tools/theme.mjs`, `tools/sw-runtime.js`: build, theme generation and scoped offline shell. Runtime uses the template's complete cache installation and narrow public-asset allowlist. No private data or sibling app requests are cached.
 
 ## Event and calendar management
@@ -33,8 +33,16 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 - Visibility is presentation only; hidden records are not removed or modified. When preference storage or coordination fails, changes remain local to the tab. Other tabs refresh after committed changes via a content-free BroadcastChannel signal, with focus refresh as fallback.
 - Recurrence creation, editing and expansion remain deferred to CAL-8. Existing external metadata and reminder fields are preserved when supported non-recurring events are edited.
 
+## Week and Day scheduling
+- Switch views without losing the selected date. The toolbar moves by month, week or day; Today and the mini-calendar keep the active view.
+- Week starts Monday; both schedules use the device time zone and a 24-hour time axis. Week uses horizontal scrolling on narrower displays, keeping the hour gutter, headers and all-day area aligned.
+- Click an empty half-hour slot to open a prefilled one-hour event (including next-day rollover); click the all-day row for a date-only event. Existing event blocks open the reusable editor. Use arrow keys within the timed-slot grid, and Tab/Enter for event and date controls.
+- All-day spans have their own lanes. Timed events are split at civil midnight and clock transitions; overlapping events share width. Very short events get a minimum visible extent when space permits. Heavy overlaps are capped at three timed lanes in Week and five in Day, with an explicit count linking to the selected-day agenda. All events remain accessible there.
+- A current-time line updates every minute on the current date. Initial view scrolls near current time (today) or 09:00, without resetting the scroll position during ordinary data refresh. DST gap slots are unavailable; a repeated hour uses the existing editor's explicit occurrence choice.
+- Dragging/resizing, recurrence and dedicated Agenda/Search are not included in this batch.
+
 ## Release workflow
 `npm run build` → `npm run check` → `npm test` → browser checks → commit. Keep pinned Core unchanged. To adopt a successful service-worker update, close all old Calendar tabs/embedded viewers and reopen. Do not clear origin-wide browser data. No backend, external services, auth, cloud sync, sample user data, or widget summaries. CAL-3 includes internal backup preview/restore and recovery primitives; user-facing backup controls are deferred to CAL-11.
 
 ## Next stage
-CAL-6: actual Week/Day grids. Recurrence expansion and notification delivery remain deferred. No later batches have been implemented.
+CAL-7: dedicated Agenda, Search and filters. Recurrence expansion and notification delivery remain deferred. No later batches have been implemented.
