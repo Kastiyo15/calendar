@@ -75,3 +75,17 @@ test('controller: Today recomputes current date even without prior focus refresh
   n['today-button'].click();
   assert.equal(c.selection.selectedDate,'2027-01-01');assert.equal(n['month-title'].textContent,'January 2027');
 });
+test('controller: calendar visibility filters month and agenda and edit entry point',async()=>{
+  const {doc,nodes:n}=createDOMDouble(monthIds);
+  const edits=[];
+  let c;
+  c=createMonthController({doc,clock:()=>initial,getZone:()=> 'Europe/London',
+    onToggleCalendar:(id,visible)=>c.setHiddenCalendars(visible?[]:[id]),onEditCalendar:()=>{},onEditEvent:id=>edits.push(id)});
+  await c.setRepository({queryDateWindow:async()=>({events:[event('one','Test',allDayTiming('2026-12-26','2026-12-27'))],calendars:[calendar]})});
+  n['day-events'].children[0].children[0].click();assert.deepEqual(edits,['one']);
+  const checkbox=n['calendar-list'].children[0].children[0].children[0];checkbox.focus();checkbox.checked=false;checkbox.emit('change');
+  assert.equal(n['day-events'].children.length,0);assert.equal(n['day-status'].textContent,'No visible events on this day.');
+  assert.equal(doc.activeElement,n['calendar-list'].children[0].children[0].children[0]);
+  assert.equal(day(n['month-grid'],'2026-12-26').getAttribute('aria-label').includes('0 events'),true);
+  c.setHiddenCalendars([]);assert.equal(n['day-events'].children.length,1);
+});

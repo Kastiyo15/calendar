@@ -187,6 +187,17 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       return {records,nextAfter:rows.length>limit?records.at(-1).id:null,revision:m.revision};
     });
   }
+  async function readCalendarList(tx,m){
+    const records=await request(store(tx,'calendars').getAll(undefined,SNAPSHOT_LIMITS.calendars+1));
+    if(records.length>SNAPSHOT_LIMITS.calendars)fail('window-limit','Too many calendars for this view.');
+    if(records.some(c=>!validRecord('calendars',c)||c.revision>m.revision))
+      fail('unreadable-data','Saved calendars are unreadable or unsupported.');
+    return records;
+  }
+  const listCalendars=()=>transaction(db,[META,'calendars'],'readonly',async tx=>{
+    const m=await meta(tx);
+    return {records:await readCalendarList(tx,m),revision:m.revision};
+  });
   // Read a bounded date window and the calendar metadata in one transaction.
   // Timed bounds are conservative UTC envelopes supplied by the view; exact
   // display-zone day coverage is determined by the pure projection layer.
@@ -202,10 +213,7 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
     if(!keyRange)fail('storage-unavailable','IndexedDB key ranges are unavailable.');
     return transaction(db,[META,'calendars','events'],'readonly',async tx=>{
       const m=await meta(tx),eventStore=store(tx,'events');
-      const calendars=await request(store(tx,'calendars').getAll(undefined,SNAPSHOT_LIMITS.calendars+1));
-      if(calendars.length>SNAPSHOT_LIMITS.calendars)fail('window-limit','Too many calendars for this view.');
-      if(calendars.some(c=>!validRecord('calendars',c)||c.revision>m.revision))
-        fail('unreadable-data','Saved calendars are unreadable or unsupported.');
+      const calendars=await readCalendarList(tx,m);
       const calendarIds=new Set(calendars.map(c=>c.id));
       async function candidates(startIndex,endIndex,from,to,kind){
         // Half-open overlaps: starts before end AND ends after start. Pick the
@@ -318,7 +326,7 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       return revision;
     });
   }
-  return Object.freeze({readRevision,get,page,queryDateWindow,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
+  return Object.freeze({readRevision,get,page,listCalendars,queryDateWindow,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
 }
 export async function openCalendarRepository(options={}){
   const db=await openDatabase(options);

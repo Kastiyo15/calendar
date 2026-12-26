@@ -43,7 +43,7 @@
         <div id="mini-grid" class="mini-grid" role="grid" aria-labelledby="mini-month-title"></div>
       </section>
       <section class="sidebar-section calendars-section" aria-label="My calendars">
-        <div class="section-label">My calendars</div>
+        <div class="calendar-section-heading"><div class="section-label">My calendars</div><button class="ms-button mini-arrow" id="sidebar-new-calendar" type="button" aria-label="Create calendar" title="Create calendar" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div>
         <ul class="calendar-list" id="calendar-list"></ul>
         <p id="calendar-list-status" role="status">Opening local calendars…</p>
       </section>
@@ -60,7 +60,7 @@
         </div>
         <div class="topbar-end">
           <button class="ms-button icon-button desktop-search" type="button" data-route-target="search" aria-label="Search" title="Search"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></button>
-          <button class="ms-button ms-button--primary new-event" type="button" disabled title="Event creation is planned for CAL-5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>New event</span></button>
+          <button class="ms-button ms-button--primary new-event" id="new-event" type="button" disabled title="Create an event"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>New event</span></button>
         </div>
       </header>
       <div class="workspace">
@@ -97,7 +97,7 @@
               </div>
             </section>
             <aside class="day-panel" aria-labelledby="day-heading">
-              <div class="day-header"><div><h3 id="day-heading">Today</h3><p id="today-date" class="muted"></p></div><span id="day-count" class="day-count" hidden></span></div>
+              <div class="day-header"><div><h3 id="day-heading">Today</h3><p id="today-date" class="muted"></p></div><div class="day-heading-actions"><span id="day-count" class="day-count" hidden></span><button class="ms-button mini-arrow" id="day-new-event" type="button" aria-label="Add event on selected day" title="Add event on selected day" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div></div>
               <div id="day-status" class="day-empty" role="status">Loading events…</div>
               <ul id="day-events" class="day-events" aria-label="Events on selected day"></ul>
               <p id="recurrence-note" class="panel-note" hidden>Recurring series are not displayed until recurrence scheduling is implemented.</p>
@@ -116,8 +116,9 @@
         <section id="settings-page" class="page settings-page" aria-label="Settings" hidden>
           <div class="section-heading"><h2>Preferences</h2></div>
           <section class="settings-section"><h3>Appearance</h3><div class="setting-row"><div><strong id="theme-name">Slate &amp; Ember</strong><p class="muted">Current theme</p></div><div class="swatches" aria-label="Theme palette"><span class="swatch bg"></span><span class="swatch surface"></span><span class="swatch accent"></span><span class="swatch secondary"></span><span class="swatch text"></span><span class="swatch muted-swatch"></span></div></div><div class="setting-row"><div><strong>Desktop sidebar</strong><p class="muted">Collapse to a compact navigation rail.</p></div><button id="sidebar-setting" class="ms-button" type="button" aria-pressed="false">Collapse</button></div><p class="muted setting-status" id="preferences-status" role="status"></p></section>
+          <section class="settings-section" id="calendar-settings"><div class="settings-section-heading"><h3>Calendars</h3><button class="ms-button" id="settings-new-calendar" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New calendar</button></div><ul id="settings-calendar-list" class="settings-calendar-list"></ul><p id="settings-calendar-status" class="muted" role="status">Opening local calendars…</p></section>
           <section class="settings-section"><h3>General</h3><div class="setting-row"><div><strong>Region</strong><p class="muted">Default calendar conventions for later scheduling features.</p></div><span class="muted">United Kingdom</span></div><div class="setting-row"><span>Week starts</span><span class="muted">Monday</span></div><div class="setting-row"><span>Time format</span><span class="muted">24-hour</span></div></section>
-          <section class="settings-section"><h3>About</h3><div class="setting-row"><span id="version"></span><span id="offline-setting" class="muted"></span></div><div class="setting-row"><span>Calendar storage</span><span id="storage-status" class="muted" role="status">Opening local storage…</span></div><p class="muted">Calendar data and interface preferences stay on this device. Event editing, reminders, backup controls and integrations are scheduled for later batches.</p></section>
+          <section class="settings-section"><h3>About</h3><div class="setting-row"><span id="version"></span><span id="offline-setting" class="muted"></span></div><div class="setting-row"><span>Calendar storage</span><span id="storage-status" class="muted" role="status">Opening local storage…</span></div><p class="muted">Calendar data and interface preferences stay on this device. Events and calendars can be managed locally. Recurrence, reminders, backup controls and integrations are scheduled for later batches.</p></section>
         </section>
       </div>
     </main>
@@ -128,6 +129,55 @@
       <button class="ms-button nav-item" data-route-target="settings" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Settings</span></button>
     </nav>
   </div>
+  <dialog class="ms-dialog ms-sheet editor-sheet" id="event-dialog" aria-labelledby="event-dialog-title">
+    <header class="ms-dialog-header editor-header">
+      <h2 class="ms-dialog-title" id="event-dialog-title">New event</h2>
+      <button class="ms-button" id="event-close" type="button">Close</button>
+    </header>
+    <form class="editor-form" id="event-form">
+      <div class="ms-dialog-body editor-body">
+        <fieldset class="editor-fields" id="event-fields">
+          <label class="editor-field"><span>Title</span><input class="ms-input" id="event-title" type="text" maxlength="240" required placeholder="Event title"></label>
+          <label class="editor-field"><span>Calendar</span><select class="ms-input" id="event-calendar" required></select></label>
+          <label class="editor-toggle"><span>All-day event</span><input type="checkbox" id="event-all-day"></label>
+          <div class="editor-date-group">
+            <div class="editor-field"><label for="event-start-date">Starts</label><div class="editor-date-row"><input class="ms-input" id="event-start-date" type="date" required><input class="ms-input editor-time" id="event-start-time" type="time" step="1" aria-label="Start time" required></div></div>
+            <div class="editor-field"><label for="event-end-date" id="event-end-label">Ends</label><div class="editor-date-row"><input class="ms-input" id="event-end-date" type="date" required><input class="ms-input editor-time" id="event-end-time" type="time" step="1" aria-label="End time" required></div></div>
+          </div>
+          <div id="event-zone-fields">
+            <label class="editor-field"><span>Time zone</span><input class="ms-input" id="event-zone" type="text" list="event-zones" autocomplete="off" required><datalist id="event-zones"></datalist></label>
+            <p class="editor-hint">Times are entered in this zone. The calendar grid uses your device time zone.</p>
+            <label class="editor-field fold-field" id="event-start-fold-field" hidden><span>Start time occurs twice</span><select class="ms-input" id="event-start-fold"><option value="reject">Choose occurrence</option><option value="earlier">First occurrence</option><option value="later">Second occurrence</option></select></label>
+            <label class="editor-field fold-field" id="event-end-fold-field" hidden><span>End time occurs twice</span><select class="ms-input" id="event-end-fold"><option value="reject">Choose occurrence</option><option value="earlier">First occurrence</option><option value="later">Second occurrence</option></select></label>
+          </div>
+          <label class="editor-field"><span>Location <span class="muted optional-label">Optional</span></span><input class="ms-input" id="event-location" type="text" maxlength="2000" placeholder="Location"></label>
+          <label class="editor-field"><span>Description <span class="muted optional-label">Optional</span></span><textarea class="ms-input" id="event-description" rows="4" maxlength="20000" placeholder="Notes about this event"></textarea></label>
+        </fieldset>
+        <p id="event-error" class="editor-error" role="alert" hidden></p>
+        <section class="confirm-panel" id="event-confirm" hidden aria-labelledby="event-confirm-title"><h3 id="event-confirm-title" tabindex="-1"></h3><p id="event-confirm-message"></p><div class="confirm-actions"><button class="ms-button" id="event-confirm-cancel" type="button">Keep editing</button><button class="ms-button danger-button" id="event-confirm-accept" type="button">Delete</button></div></section>
+      </div>
+      <footer class="ms-dialog-footer editor-footer"><button class="ms-button danger-button" id="event-delete" type="button" hidden>Delete event</button><button class="ms-button ms-button--primary" id="event-save" type="submit">Save event</button></footer>
+    </form>
+  </dialog>
+  <dialog class="ms-dialog ms-sheet editor-sheet" id="calendar-dialog" aria-labelledby="calendar-dialog-title">
+    <header class="ms-dialog-header editor-header">
+      <h2 class="ms-dialog-title" id="calendar-dialog-title">New calendar</h2>
+      <button class="ms-button" id="calendar-close" type="button">Close</button>
+    </header>
+    <form class="editor-form" id="calendar-form">
+      <div class="ms-dialog-body editor-body">
+        <p id="calendar-editor-intro" class="editor-hint" hidden>Create a calendar to start adding events.</p>
+        <fieldset class="editor-fields" id="calendar-fields">
+          <label class="editor-field"><span>Name</span><input class="ms-input" id="calendar-name" type="text" maxlength="120" required placeholder="Calendar name"></label>
+          <div class="editor-field"><label for="calendar-color">Colour</label><div class="color-picker-row"><div id="calendar-color-presets" class="color-presets" aria-label="Calendar colour presets"></div><input id="calendar-color" class="ms-input custom-color" type="color" aria-label="Custom calendar colour"><span id="calendar-color-value" class="muted color-value"></span></div></div>
+          <label class="editor-field"><span>Description <span class="muted optional-label">Optional</span></span><textarea class="ms-input" id="calendar-description" rows="4" maxlength="2000" placeholder="Notes about this calendar"></textarea></label>
+        </fieldset>
+        <p id="calendar-error" class="editor-error" role="alert" hidden></p>
+        <section class="confirm-panel" id="calendar-confirm" hidden aria-labelledby="calendar-confirm-title"><h3 id="calendar-confirm-title" tabindex="-1"></h3><p id="calendar-confirm-message"></p><div class="confirm-actions"><button class="ms-button" id="calendar-confirm-cancel" type="button">Keep editing</button><button class="ms-button danger-button" id="calendar-confirm-accept" type="button">Delete</button></div></section>
+      </div>
+      <footer class="ms-dialog-footer editor-footer"><button class="ms-button danger-button" id="calendar-delete" type="button" hidden>Delete calendar</button><button class="ms-button ms-button--primary" id="calendar-save" type="submit">Save calendar</button></footer>
+    </form>
+  </dialog>
   <div class="ms-toast" id="toast" hidden role="status"></div>
   <script type="module" src="./js/app.js"></script>
 </body>

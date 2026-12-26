@@ -1,3 +1,20 @@
+# CAL-5 verification
+
+## Automated
+- Run `npm run check && npm test`. The editor model covers inclusive civil end dates, timed roundtrips, DST folds/gaps, validation and visible calendar preference.
+- DOM and IndexedDB doubles exercise first-calendar creation and the event-editor handoff, real repository CRUD, stale edits, discard/delete confirmation and refusal to delete a referenced calendar. Visibility persistence and malformed storage refusal are covered; the month controller verifies hidden events disappear from indicators and agenda, and accessibility focus remains on the checkbox.
+- Native browser rendering and real browser IndexedDB/visibility sync still require acceptance testing; the automated doubles do not prove native layout, focus trapping or storage behavior.
+
+## CAL-5 browser acceptance (disposable profile)
+1. Open a fresh Calendar. New event should prompt for a calendar first; create Personal, select a colour, then save an event for the selected day. Reload and verify the event and calendar survive.
+2. Create a timed and a multi-day all-day event. Confirm the chosen inclusive last day displays correctly, midnight ends do not leak onto the next day, and changing the date/zone refreshes the month. Verify a London spring-forward gap is rejected and the autumn fold requires a choice (25 October 2026, 01:30).
+3. Open an event from the desktop chip and agenda row; edit its title, calendar and time. Check Cancel/Close/Escape with unsaved changes, confirmation cancellation, and actual deletion.
+4. Add another calendar via the sidebar or Settings. Change colour/name, hide it, confirm its events disappear from both grids and agenda, reload and show it again. Verify Settings controls work on mobile; a calendar with events cannot be deleted.
+5. Open two Calendar tabs. Edit the same event independently, save one, then save the stale editor in the other: the latter must stay open with an error. Changes should appear after a commit broadcast or focus refresh. Check preference changes across tabs.
+6. Test desktop and narrow mobile widths, keyboard focus, modal scrolling, safe areas and reduced motion. Offline, after shell activation, create/edit/delete a disposable event and reload. None of these tests should use or clear production data.
+
+---
+
 # CAL-4 verification
 
 ## Completed automated tests
@@ -53,7 +70,7 @@ Run `npm run check` and `npm test` to repeat the automated suite (Node 22+). Tes
 A browser executable was unavailable in the implementation environment. Browser layout, native CSP, service-worker and iframe behavior are not claimed as verified. Please use a disposable browser profile, not your production MySpace storage, to perform these checks:
 
 1. **Standalone/subpath:** serve the folder's parent with `python -m http.server 8000` and visit http://localhost:8000/calendar/. Confirm Calendar branding and no console errors/failed resources, no checklist or data entry. Confirm title, icon and theme.
-2. **Shell:** switch Month/Week/Day and verify the active pill moves, view heading updates, and buttons are keyboard-focusable. Calendar, Agenda, Search and Settings navigate reliably. Historical CAL-2 check: date navigation was intentionally disabled then; CAL-4 now enables genuine month navigation. New event and event search remain disabled; production contains no sample records.
+2. **Shell:** switch Month/Week/Day and verify the active pill moves, view heading updates, and buttons are keyboard-focusable. Calendar, Agenda, Search and Settings navigate reliably. Historical CAL-2 check: date navigation was intentionally disabled then; CAL-4 now enables genuine month navigation. Event search remains disabled; New event is enabled from CAL-5 when storage is available; production contains no sample records.
 3. **Sidebar:** collapse/expand via the header or Settings, refresh, confirm preference persists. Open a second tab and confirm sidebar changes there; inspect Application → Local Storage for only Calendar's namespaced preference. Toggle with storage unavailable, confirm session-only behavior and warning; no delete or overwrite of malformed preference data.
 4. **Responsive:** desktop (1440×900 and 1024×768), mobile (390×844 and 320×568), and landscape. Confirm no horizontal overflow, visible touch nav, readable panels, mobile agenda beneath the preview, hidden desktop sidebar, and no overlap with safe-area insets. Keyboard Tab navigation, visible focus and reduced-motion settings.
 5. **Viewer:** visit http://localhost:8000/calendar/tests/browser/. Expect PASS for valid init. Click Reload frame (invalid init), expect PASS (no ready). Verify embedded safe area, then reopen/reload valid frame. When MySpace is available on same origin, register Calendar in a disposable profile and verify the hub viewer handshake.

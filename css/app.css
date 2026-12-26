@@ -232,3 +232,82 @@ main{min-width:0;display:flex;flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){.date-number{transition:none!important;scale:1!important}}
 .ms-theme:is([data-ms-motion="off"],[data-ms-motion="reduced"]) .date-number{transition:none!important;scale:1!important}
+
+/* CAL-5 — calendar management and reusable native editor sheets. */
+.calendar-section-heading,.settings-section-heading,.day-heading-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.calendar-section-heading .section-label,.settings-section-heading h3{margin:0}
+.calendar-section-heading{margin-bottom:7px}
+.calendar-list-item{min-height:30px}
+.calendar-visibility{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1;cursor:pointer;color:var(--cal-text);font-size:12px}
+.calendar-visibility input,.editor-toggle input{accent-color:var(--cal-accent);width:17px;height:17px;flex:none;margin:0;cursor:pointer}
+.calendar-visibility input:focus-visible{outline:2px solid var(--cal-focus);outline-offset:3px}
+.calendar-visibility[data-visible="false"] .calendar-list-name{color:var(--cal-muted)}
+.calendar-list-item .calendar-edit{width:30px;min-height:30px;padding:0;border:1px solid transparent;background:transparent;color:var(--cal-muted)}
+.calendar-list-item .calendar-edit .icon{width:15px;height:15px}
+.settings-section-heading{margin-bottom:12px}
+.settings-section-heading .ms-button{font-size:13px}
+.settings-calendar-list{list-style:none;margin:0;padding:0}
+.settings-calendar-row{display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid var(--cal-border);padding:12px 0;min-width:0}
+.settings-calendar-row .calendar-visibility{font-size:14px;gap:10px;min-height:36px}
+.settings-calendar-row .calendar-visibility input{width:20px;height:20px}
+.settings-calendar-row .calendar-edit{flex:none}
+.day-heading-actions{align-items:center;justify-content:flex-end;gap:5px}
+.day-heading-actions .day-count{padding:0}
+.day-heading-actions .mini-arrow{padding:0;min-height:36px;width:36px}
+.day-event-button{display:flex;align-items:flex-start;gap:9px;min-width:0;width:100%;background:transparent;color:var(--cal-text);border:0;text-align:start;padding:0;font:inherit;white-space:normal;cursor:pointer;border-radius:7px}
+.day-event-button:focus-visible{outline-offset:4px}
+.day-event-button:active,.calendar-visibility:active{scale:.97}
+.day-event-button .day-event-content{flex:1}
+.day-event-button .event-edit-indicator{flex:none;align-self:center;color:var(--cal-muted);font-size:18px}
+@media(hover:hover){.day-event-button:hover .day-event-title{color:var(--cal-accent)}}
+button.month-event{border:0;pointer-events:auto;cursor:pointer;text-align:start;font-family:inherit}
+button.month-event:focus-visible{outline-offset:-1px;z-index:2}
+button.month-event:active{scale:.97}
+@media(hover:hover){button.month-event:hover{filter:brightness(1.12)}}
+.editor-sheet.ms-dialog{position:fixed;inset:0 0 0 auto;margin:0;border:1px solid var(--cal-border);border-block:0;border-inline-end:0;border-radius:15px 0 0 15px;width:min(100%,480px);max-width:none;height:100vh;height:100dvh;max-height:none;background:var(--cal-sidebar);overflow:hidden;color:var(--cal-text)}
+.editor-sheet[open]{display:flex;flex-direction:column}
+.editor-header.ms-dialog-header{flex:none;min-height:68px;padding:calc(14px + var(--app-safe-top)) calc(20px + var(--app-safe-right)) 14px 20px;flex-wrap:nowrap}
+.editor-header .ms-dialog-title{font-size:20px;letter-spacing:-.03em}
+.editor-form{flex:1;min-height:0;display:flex;flex-direction:column}
+.editor-body.ms-dialog-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px calc(20px + var(--app-safe-right)) 24px 20px}
+.editor-fields{display:flex;flex-direction:column;gap:18px;border:0;margin:0;padding:0;min-width:0}
+.editor-field{display:flex;flex-direction:column;gap:6px;font-weight:600;min-width:0;font-size:13px}
+.editor-field .ms-input{width:100%;min-width:0;font-weight:400}
+.editor-field textarea{resize:vertical;min-height:96px;line-height:1.5}
+.optional-label{font-size:11px;font-weight:400;margin-left:5px}
+.editor-toggle{padding:10px 0;border-top:1px solid var(--cal-border);border-bottom:1px solid var(--cal-border);display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;min-height:44px}
+.editor-toggle input{width:20px;height:20px}
+.editor-date-group{display:grid;gap:15px}
+.editor-date-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px;min-width:0}
+.editor-date-row:has(.editor-time[hidden]){grid-template-columns:minmax(0,1fr)}
+.editor-date-row .ms-input{font-variant-numeric:tabular-nums;padding-inline:9px;min-width:0;max-width:100%}
+#event-zone-fields{display:grid;gap:10px;min-width:0}
+.editor-hint{font-weight:400;color:var(--cal-muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#calendar-editor-intro{margin-bottom:16px}
+.editor-error{padding:11px 12px;margin-top:18px;border:1px solid var(--cal-status-error);color:var(--cal-status-error);border-radius:8px;overflow-wrap:anywhere;font-size:13px}
+.editor-footer.ms-dialog-footer{flex:none;justify-content:flex-end;gap:8px;padding:14px calc(20px + var(--app-safe-right)) calc(14px + var(--app-safe-bottom)) 20px;background:var(--cal-sidebar)}
+.editor-footer .ms-button--primary{min-width:116px}
+.editor-footer .danger-button{margin-right:auto}
+.danger-button.ms-button{color:var(--cal-status-error);border-color:var(--cal-status-error);background:transparent}
+.confirm-panel{margin-top:18px;border:1px solid var(--cal-border);background:var(--cal-surface);border-radius:10px;padding:14px;display:grid;gap:10px}
+.confirm-panel p{font-size:13px;color:var(--cal-muted);overflow-wrap:anywhere}
+.confirm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.color-picker-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.color-presets{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.color-preset{width:31px;height:31px;min-width:0;min-height:0;border-radius:50%;background:var(--event-color);border:2px solid var(--cal-sidebar);box-shadow:0 0 0 1px var(--cal-control-border);cursor:pointer;padding:0}
+.color-preset[aria-pressed="true"]{box-shadow:0 0 0 2px var(--cal-focus)}
+.color-preset:active{scale:.97}
+.custom-color.ms-input{width:44px;height:44px;padding:5px;cursor:pointer}
+.color-value{font-weight:400;font-size:12px;letter-spacing:.02em}
+@media(max-width:600px){
+  .editor-sheet.ms-dialog{width:100%;border:0;border-radius:0}
+  .editor-header.ms-dialog-header{padding-inline:calc(16px + var(--app-safe-left)) calc(16px + var(--app-safe-right))}
+  .editor-body.ms-dialog-body{padding:18px calc(16px + var(--app-safe-right)) 24px calc(16px + var(--app-safe-left))}
+  .editor-footer.ms-dialog-footer{padding-inline:calc(16px + var(--app-safe-left)) calc(16px + var(--app-safe-right))}
+  .editor-field .ms-input{font-size:16px}
+  .editor-date-row .ms-input{padding-inline:6px}
+  .settings-calendar-row{gap:8px}
+  .color-preset{width:35px;height:35px}
+}
+@media(prefers-reduced-motion:reduce){button.month-event:active,.day-event-button:active,.calendar-visibility:active,.color-preset:active{scale:1}}
+.ms-theme:is([data-ms-motion="off"],[data-ms-motion="reduced"]) :is(button.month-event,.day-event-button,.calendar-visibility,.color-preset):active{scale:1}

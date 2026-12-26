@@ -7,7 +7,7 @@ import {
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown']);
 const safeColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:null;
-export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{}}={}){
+export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null}={}){
   const $=id=>doc.getElementById(id);
   const mainGrid=$('month-grid'),miniGrid=$('mini-grid');
   const el=(tag,className,text)=>{
@@ -22,6 +22,8 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   let selection=createMonthSelection(today),grid=monthGrid(selection.month),activeView='month';
   let repository=null,storageError=null,requestId=0;
   let data={status:'loading',events:[],calendars:[],recurringPending:false,error:''};
+  let hiddenIds=new Set();
+  const visibleEvents=()=>data.events.filter(event=>!hiddenIds.has(event.calendarId));
   const buttonFor=(root,date)=>root.querySelector('[data-date="'+date+'"]');
   const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:null;
   const labelCache=new Map();
@@ -66,8 +68,10 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   }
   function eventChip(segment){
     const {event,startColumn,endColumn,lane,continuesBefore,continuesAfter}=segment;
-    const chip=el('div','month-event');
-    chip.setAttribute('aria-hidden','true');chip.title=event.title;
+    const chip=el(onEditEvent?'button':'div','month-event');
+    if(onEditEvent){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title);chip.addEventListener('click',()=>onEditEvent(event.id,chip));}
+    else chip.setAttribute('aria-hidden','true');
+    chip.title=event.title;
     chip.dataset.continuesBefore=String(continuesBefore);chip.dataset.continuesAfter=String(continuesAfter);
     chip.style.setProperty('--event-start',String(startColumn+1));chip.style.setProperty('--event-span',String(endColumn-startColumn+1));
     chip.style.setProperty('--event-lane',String(lane+2));color(chip,event.color);
@@ -82,7 +86,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       const row=el('div',mini?'mini-week':'month-week');row.setAttribute('role','row');
       for(let i=0;i<week.length;i++)row.append(dayCell(week[i],i,mini,byDate.get(week[i].date)));
       if(!mini){
-        const layout=layoutWeek(week,data.events);
+        const layout=layoutWeek(week,visibleEvents());
         for(const segment of layout.segments)row.append(eventChip(segment));
         layout.hidden.forEach((count,column)=>{
           if(!count)return;
@@ -96,29 +100,52 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   }
   function paintCalendars(){
     const list=$('calendar-list'),status=$('calendar-list-status');
+    const previous=list.contains(doc.activeElement)?doc.activeElement?.dataset:null;
+    let restore=null;
     const items=[...data.calendars].sort((a,b)=>a.name.localeCompare(b.name,'en-GB')).map(calendar=>{
       const item=el('li','calendar-list-item');const dot=el('span','event-dot');color(dot,calendar.color);dot.setAttribute('aria-hidden','true');
-      item.append(dot,el('span','calendar-list-name',calendar.name));return item;
+      const name=el('span','calendar-list-name',calendar.name);
+      if(onToggleCalendar){
+        const label=el('label','calendar-visibility'),input=el('input');
+        input.type='checkbox';input.checked=!hiddenIds.has(calendar.id);input.dataset.calendarVisibilityId=calendar.id;
+        input.setAttribute('aria-label','Show calendar '+calendar.name);
+        input.addEventListener('change',()=>onToggleCalendar(calendar.id,input.checked));
+        label.dataset.visible=String(input.checked);label.append(input,dot,name);item.append(label);
+        if(previous?.calendarVisibilityId===calendar.id)restore=input;
+      }else item.append(dot,name);
+      if(onEditCalendar){
+        const edit=el('button','ms-button calendar-edit','✎');edit.type='button';edit.dataset.calendarEditId=calendar.id;edit.setAttribute('aria-label','Edit '+calendar.name);edit.title='Edit calendar';
+        edit.addEventListener('click',()=>onEditCalendar(calendar.id,edit));item.append(edit);
+        if(previous?.calendarEditId===calendar.id)restore=edit;
+      }
+      return item;
     });
-    list.replaceChildren(...items);
+    list.replaceChildren(...items);restore?.focus({preventScroll:true});
     status.textContent=data.status==='error'?'Local calendars unavailable.':data.status==='loading'&&!items.length?'Loading calendars…':items.length?'':'No calendars yet.';
     status.hidden=!status.textContent;
   }
   function paintAgenda(){
-    const date=selection.selectedDate,events=eventsOnDate(data.events,date);
+    const date=selection.selectedDate,events=eventsOnDate(visibleEvents(),date);
     $('day-heading').textContent=date===today?'Today':formatCivilDate(date,{weekday:'long'});
     $('today-date').textContent=formatCivilDate(date,{day:'numeric',month:'long',year:'numeric'});
     const count=$('day-count'),status=$('day-status');
     count.hidden=data.status!=='ready'||!events.length;count.textContent=events.length+' '+(events.length===1?'event':'events');
-    const message=data.status==='error'?(data.error||'Calendar storage unavailable.'):data.status==='loading'?'Loading events…':events.length?'':'No events on this day.';
+    const message=data.status==='error'?(data.error||'Calendar storage unavailable.'):data.status==='loading'?'Loading events…':events.length?'':eventsOnDate(data.events,date).length?'No visible events on this day.':'No events on this day.';
     status.textContent=message;status.hidden=!message;
     $('recurrence-note').hidden=!data.recurringPending;
-    $('day-events').replaceChildren(...events.map(event=>{
+    const list=$('day-events'),previous=list.contains(doc.activeElement)?doc.activeElement?.dataset.eventId:null;
+    let restore=null;
+    list.replaceChildren(...events.map(event=>{
       const item=el('li','day-event');const dot=el('span','event-dot');color(dot,event.color);dot.setAttribute('aria-hidden','true');
       const content=el('div','day-event-content');content.append(el('strong','day-event-title',event.title),
         el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName));
-      item.append(dot,content);return item;
-    }));
+      if(onEditEvent){
+        const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.setAttribute('aria-label','Edit '+event.title);
+        button.append(dot,content,el('span','event-edit-indicator','›'));button.addEventListener('click',()=>onEditEvent(event.id,button));item.append(button);
+        if(previous===event.id)restore=button;
+      }else item.append(dot,content);
+      return item;
+    }));restore?.focus({preventScroll:true});
   }
   function paint(focusRoot=focusedRoot()){
     const heading=formatCivilDate(selection.month,{month:'long',year:'numeric'});
@@ -130,7 +157,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     $('mini-next').disabled=!canMoveMonth(selection,1);
     $('today-button').dataset.active=String(selection.selectedDate===today);
     mainGrid.hidden=!monthActive;$('view-placeholder').hidden=monthActive;
-    const byDate=new Map(grid.weeks.flatMap(week=>week.map(day=>[day.date,eventsOnDate(data.events,day.date)])));
+    const byDate=new Map(grid.weeks.flatMap(week=>week.map(day=>[day.date,eventsOnDate(visibleEvents(),day.date)])));
     paintGrid(mainGrid,false,byDate);paintGrid(miniGrid,true,byDate);paintAgenda();paintCalendars();
     if(focusRoot&&!focusRoot.hidden)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:true});
   }
@@ -196,6 +223,9 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   paint(null);
   return Object.freeze({
     get selection(){return {...selection};},
+    showDate(date){revealMonth();transition(selectDate(selection,date));},
+    focusSelectedDate(){if(!mainGrid.hidden)buttonFor(mainGrid,selection.selectedDate)?.focus({preventScroll:true});},
+    setHiddenCalendars(ids){hiddenIds=new Set(ids);paint();},
     setView(view){activeView=view;paint(null);},
     setRepository(value,error=null){
       requestId++;repository=value;storageError=error;

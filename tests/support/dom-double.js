@@ -8,7 +8,7 @@ export function createDOMDouble(ids){
     return !!m&&el.dataset.date===m[1];
   }
   class Element {
-    dataset={};attrs=new Map();children=[];hidden=false;textContent='';listeners={};style={values:{},setProperty(k,v){this.values[k]=v;}};
+    dataset={};attrs=new Map();children=[];hidden=false;textContent='';value='';checked=false;isConnected=true;open=false;listeners={};style={values:{},setProperty(k,v){this.values[k]=v;}};
     constructor(tag='div'){this.tagName=tag.toUpperCase();this.ownerDocument=doc;}
     setAttribute(k,v){this.attrs.set(k,String(v));}
     getAttribute(k){return this.attrs.get(k)??null;}
@@ -25,6 +25,8 @@ export function createDOMDouble(ids){
       for(let node=this;node;node=node.parentElement)for(const cb of node.listeners[type]??[])cb(event);
       return event;
     }
+    showModal(){this.open=true;}
+    close(){this.open=false;this.emit('close');}
     click(){if(!this.disabled){this.focus();this.emit('click');}}
   }
   const make=(tag)=>new Element(tag);

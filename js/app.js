@@ -3,8 +3,10 @@ import { connectViewer } from './viewer.js';
 import { createToast } from '../vendor/dashboard-core-1.0.0/js/ui/toast.js';
 import { createPreferences } from './preferences.js';
 import { openCalendarRepository } from './data/storage.js';
-import { todayInZone,formatCivilDate } from './data/dates.js';
+import { todayInZone,formatCivilDate,browserTimeZone,civilDateInZone,addCivilDays } from './data/dates.js';
 import { createMonthController } from './calendar/month-controller.js';
+import { createEditors } from './calendar/editors.js';
+import { createVisibilityStore } from './calendar/visibility.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -39,17 +41,107 @@ function setView(view) {
 }
 document.querySelectorAll('[data-view-target]').forEach(btn=>btn.addEventListener('click',()=>setView(btn.dataset.viewTarget)));
 
+let calendarRepository=null,catalog=[],catalogRequest=0,hiddenIds=[],visibilityPending=0;
+let catalogStatus='Opening local calendars…';
+const visibility=createVisibilityStore();
+let visibilityQueue=Promise.resolve();
+const visibilityOverrides=new Map();
 const monthController=createMonthController({revealMonth:()=>{
   if(app.dataset.route!=='calendar')setRoute('calendar');
   if(app.dataset.view!=='month')setView('month');
-}});
+},onEditEvent:(id,trigger)=>void editors.openEvent({id,trigger}),
+onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility});
+const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,
+  notify:message=>toast.show(message),onMutation:handleMutation,focusFallback:kind=>{
+    if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
+    else if(kind==='event'&&app.dataset.route==='calendar'&&app.dataset.view==='month')monthController.focusSelectedDate();
+    else $('new-event').focus({preventScroll:true});
+  }});
+const managementButtons=['new-event','day-new-event','sidebar-new-calendar','settings-new-calendar'];
+function setManagementReady(ready){for(const id of managementButtons)$(id).disabled=!ready;}
+for(const id of ['new-event','day-new-event'])$(id).addEventListener('click',()=>void editors.openEvent({date:monthController.selection.selectedDate,trigger:$(id)}));
+for(const id of ['sidebar-new-calendar','settings-new-calendar'])$(id).addEventListener('click',()=>void editors.openCalendar({trigger:$(id)}));
+function renderCalendarSettings(){
+  const list=$('settings-calendar-list'),previous=list.contains(document.activeElement)?document.activeElement?.dataset:null;
+  let restore=null;
+  const rows=[...catalog].sort((a,b)=>a.name.localeCompare(b.name,'en-GB')).map(c=>{
+    const row=document.createElement('li');row.className='settings-calendar-row';
+    const label=document.createElement('label');label.className='calendar-visibility';label.dataset.visible=String(!hiddenIds.includes(c.id));
+    const input=document.createElement('input');input.type='checkbox';input.checked=!hiddenIds.includes(c.id);input.dataset.calendarVisibilityId=c.id;input.setAttribute('aria-label','Show calendar '+c.name);
+    input.addEventListener('change',()=>changeVisibility(c.id,input.checked));
+    const dot=document.createElement('span');dot.className='event-dot';dot.style.setProperty('--event-color',c.color);dot.setAttribute('aria-hidden','true');
+    const name=document.createElement('span');name.className='calendar-list-name';name.textContent=c.name;
+    const edit=document.createElement('button');edit.type='button';edit.className='ms-button calendar-edit';edit.textContent='Edit';edit.dataset.calendarEditId=c.id;edit.setAttribute('aria-label','Edit '+c.name);
+    edit.addEventListener('click',()=>void editors.openCalendar({id:c.id,trigger:edit}));
+    label.append(input,dot,name);row.append(label,edit);
+    if(previous?.calendarVisibilityId===c.id)restore=input;
+    if(previous?.calendarEditId===c.id)restore=edit;
+    return row;
+  });
+  list.replaceChildren(...rows);restore?.focus({preventScroll:true});
+  $('settings-calendar-status').textContent=catalogStatus;$('settings-calendar-status').hidden=!catalogStatus;
+}
+function applyVisibility(ids){hiddenIds=[...ids];monthController.setHiddenCalendars(hiddenIds);renderCalendarSettings();}
+function withVisibilityOverrides(ids){
+  const next=new Set(ids);
+  for(const [id,override] of visibilityOverrides)if(override.visible)next.delete(id);else next.add(id);
+  return [...next];
+}
+function loadVisibility(){
+  if(visibilityPending)return;
+  const result=visibility.read();if(result.ok)applyVisibility(withVisibilityOverrides(result.hiddenIds));
+}
+function changeVisibility(id,visible){
+  const override={visible};visibilityOverrides.set(id,override);
+  applyVisibility(withVisibilityOverrides(hiddenIds));visibilityPending++;
+  visibilityQueue=visibilityQueue.then(async()=>{
+    const result=await visibility.setVisible(id,visible);
+    visibilityPending--;
+    if(!result.ok)toast.show('Calendar visibility changed in this tab only. Preference could not be saved.');
+    else{
+      if(visibilityOverrides.get(id)===override)visibilityOverrides.delete(id);
+      if(!visibilityPending)applyVisibility(withVisibilityOverrides(result.hiddenIds));
+    }
+  });
+}
+async function refreshCatalog(){
+  const token=++catalogRequest,repo=calendarRepository;if(!repo)return;
+  try{
+    const {records}=await repo.listCalendars();
+    if(token!==catalogRequest||repo!==calendarRepository)return;
+    catalog=records;catalogStatus=records.length?'':'No calendars yet.';
+  }catch(e){
+    if(token!==catalogRequest||repo!==calendarRepository)return;
+    catalog=[];catalogStatus=e.message||'Could not load calendars.';
+  }
+  renderCalendarSettings();
+}
 function refreshCalendar(){
   $('agenda-date').textContent=formatCivilDate(todayInZone(),{weekday:'long',day:'numeric',month:'long'});
-  void monthController.refresh();
+  void monthController.refresh();void refreshCatalog();
 }
-refreshCalendar();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalendar();});
-window.addEventListener('focus',refreshCalendar);
+let changes=null;
+try{if(typeof window.BroadcastChannel==='function')changes=new window.BroadcastChannel('myspace-app-calendar-data');}catch{}
+changes?.addEventListener('message',event=>{if(event.data?.type==='changed')refreshCalendar();});
+async function handleMutation({kind,action,record}){
+  if(kind==='event'&&action!=='delete'){
+    const timing=record.timing,zone=browserTimeZone(),selected=monthController.selection.selectedDate;
+    const first=timing.kind==='all-day'?timing.startDate:civilDateInZone(timing.startInstant,zone);
+    const last=timing.kind==='all-day'?addCivilDays(timing.endDateExclusive,-1):civilDateInZone(new Date(Date.parse(timing.endInstant)-1).toISOString(),zone);
+    if(selected<first||selected>last||app.dataset.route!=='calendar'||app.dataset.view!=='month')monthController.showDate(selected>=first&&selected<=last?selected:first);
+  }
+  if(kind==='calendar'&&action==='delete'&&hiddenIds.includes(record.id))changeVisibility(record.id,true);
+  try{changes?.postMessage({type:'changed'});}catch{}
+  await Promise.all([monthController.refresh(),refreshCatalog()]);
+  if(!editors.isOpen&&document.activeElement===document.body){
+    if(app.dataset.route==='calendar'&&app.dataset.view==='month')monthController.focusSelectedDate();
+    else if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
+  }
+}
+loadVisibility();refreshCalendar();
+window.addEventListener('storage',e=>{if(e.key===visibility.key||e.key===null)loadVisibility();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadVisibility();refreshCalendar();}});
+window.addEventListener('focus',()=>{loadVisibility();refreshCalendar();});
 $('version').textContent=APP.name+' v'+APP.version+' · Dashboard Core 1.0.0';
 
 const prefs=createPreferences();
@@ -125,20 +217,21 @@ async function setupOffline(){
 setupOffline();
 
 // Read the local, indexed month data; never seed events or calendars.
-let calendarRepository=null;
 async function setupStorage(){
   try{
     calendarRepository=await openCalendarRepository({onStatus:status=>{
       calendarRepository=null;
       $('storage-status').textContent=status.message;
       monthController.setRepository(null,status.message);
+      setManagementReady(false);catalog=[];catalogStatus=status.message;renderCalendarSettings();
     }});
     $('storage-status').textContent='Ready on this device';
-    void monthController.setRepository(calendarRepository);
+    setManagementReady(true);void monthController.setRepository(calendarRepository);void refreshCatalog();
   }catch(e){
     const message=e.message||'Calendar storage unavailable.';
     $('storage-status').textContent=message;
     monthController.setRepository(null,message);
+    setManagementReady(false);catalog=[];catalogStatus=message;renderCalendarSettings();
   }
 }
 setupStorage();
