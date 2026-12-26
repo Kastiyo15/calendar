@@ -1,0 +1,30 @@
+{
+  "default": "slate-ember",
+  "presets": {
+    "slate-ember": {
+      "name": "Slate & Ember",
+      "colorScheme": "dark",
+      "colors": {
+        "background": "#1B2632",
+        "sidebar": "#202D3B",
+        "surface": "#2C3B4D",
+        "surface-raised": "#35475A",
+        "text": "#EEE9DF",
+        "muted": "#C9C1B1",
+        "accent": "#FFB162",
+        "on-accent": "#1B2632",
+        "secondary": "#A35139",
+        "border": "#415164",
+        "control-border": "#95A4B2",
+        "hover": "#35475A",
+        "focus": "#FFB162",
+        "selection": "#3A4B5E",
+        "status-ready": "#A7D6BD",
+        "status-error": "#FFB6A5",
+        "status-pending": "#C9C1B1",
+        "overlay": "#101820B8",
+        "shadow": "#10182055"
+      }
+    }
+  }
+}

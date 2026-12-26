@@ -1,0 +1,37 @@
+/* Generated from theme.json. Run npm run build after editing. */
+.ms-theme, .ms-theme[data-theme="slate-ember"] {
+  color-scheme: dark;
+  --cal-background: #1B2632;
+  --cal-sidebar: #202D3B;
+  --cal-surface: #2C3B4D;
+  --cal-surface-raised: #35475A;
+  --cal-text: #EEE9DF;
+  --cal-muted: #C9C1B1;
+  --cal-accent: #FFB162;
+  --cal-on-accent: #1B2632;
+  --cal-secondary: #A35139;
+  --cal-border: #415164;
+  --cal-control-border: #95A4B2;
+  --cal-hover: #35475A;
+  --cal-focus: #FFB162;
+  --cal-selection: #3A4B5E;
+  --cal-status-ready: #A7D6BD;
+  --cal-status-error: #FFB6A5;
+  --cal-status-pending: #C9C1B1;
+  --cal-overlay: #101820B8;
+  --cal-shadow: #10182055;
+}
+
+.ms-theme {
+  --ms-bg: var(--cal-background);
+  --ms-surface: var(--cal-surface);
+  --ms-text: var(--cal-text);
+  --ms-muted: var(--cal-muted);
+  --ms-accent: var(--cal-accent);
+  --ms-on-accent: var(--cal-on-accent);
+  --ms-border: var(--cal-border);
+  --ms-overlay: var(--cal-overlay);
+  --ms-shadow: 0 12px 32px var(--cal-shadow);
+  --ms-radius: 9px;
+  --ms-control-size: 44px;
+}
