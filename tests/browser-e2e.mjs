@@ -7,7 +7,7 @@ import {resolve,sep,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{
   try{
     let path=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -33,6 +33,17 @@ const openEvent=async(page,title)=>{await eventRow(page,title).click();await pag
 const saveEvent=async page=>{await page.locator('#event-save').click();await closed(page,'event');};
 const snapshotKey='myspace.shared.widget.v1.calendar.agenda',recoveryKey='myspace.shared.recovery.v1.calendar';
 const stored=(page,key)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+async function checkArtwork(page){
+  assert(await page.evaluate(async()=>{
+    const header=getComputedStyle(document.querySelector('.topbar')).backgroundImage;
+    const workspace=getComputedStyle(document.querySelector('.workspace'),'::before').backgroundImage;
+    if(!header.includes('slate-ember-header.webp')||!workspace.includes('slate-ember-workspace.webp'))return false;
+    for(const path of ['assets/slate-ember-header.webp','assets/slate-ember-workspace.webp']){
+      const img=new Image();img.src=new URL(path,document.baseURI);await img.decode();if(!img.naturalWidth)return false;
+    }
+    return true;
+  }),'Both decorative backgrounds load');
+}
 const fail=[];
 function watch(page){page.on('pageerror',e=>fail.push(e.message));}
 try{
@@ -41,6 +52,10 @@ try{
   const page=await context.newPage();watch(page);await page.goto(base);await ready(page);
   await text(page,'#offline-status',/^Offline shell ready$/);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await checkArtwork(page);
+  await page.emulateMedia({forcedColors:'active'});
+  assert(await page.evaluate(()=>getComputedStyle(document.querySelector('.topbar')).backgroundImage==='none'&&getComputedStyle(document.querySelector('.workspace'),'::before').display==='none'));
+  await page.emulateMedia({forcedColors:'none'});
   // Create first calendar and event via the real dialogs.
   await page.locator('#new-event').click();await page.locator('#calendar-dialog[open]').waitFor();
   await page.locator('#calendar-name').fill('Release test calendar');await page.locator('#calendar-save').click();
@@ -106,7 +121,7 @@ try{
     const b=await page.locator('#event-dialog').boundingBox();assert(b&&b.x>=-1&&b.x+b.width<=width+1,'Editor fits viewport');
     await page.locator('#event-close').click();await closed(page,'event');
   }
-  await context.setOffline(true);await page.reload();await ready(page);await eventRow(page,'Release updated').waitFor();await context.setOffline(false);
+  await context.setOffline(true);await page.reload();await ready(page);await eventRow(page,'Release updated').waitFor();await checkArtwork(page);await context.setOffline(false);
   // Independent native IndexedDB + exact-origin viewer integration harnesses.
   await page.goto(base+'tests/browser/storage.html');await page.locator('#run').click();await text(page,'#status',/^All native browser storage checks passed\.$/);
   await page.goto(base+'tests/browser/');await text(page,'#state',/^PASS: exact origin/);

@@ -20,6 +20,8 @@
   --cal-status-pending: #C9C1B1;
   --cal-overlay: #101820B8;
   --cal-shadow: #10182055;
+  --cal-workspace-art: url("../assets/slate-ember-workspace.webp");
+  --cal-header-art: url("../assets/slate-ember-header.webp");
 }
 
 .ms-theme {

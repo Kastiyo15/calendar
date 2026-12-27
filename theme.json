@@ -24,6 +24,10 @@
         "status-pending": "#C9C1B1",
         "overlay": "#101820B8",
         "shadow": "#10182055"
+      },
+      "artwork": {
+        "workspace": "slate-ember-workspace.webp",
+        "header": "slate-ember-header.webp"
       }
     }
   }

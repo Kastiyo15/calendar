@@ -15,7 +15,7 @@ const session='12345678-1234-4234-8234-123456789abc';
 test('public identity, capability flags, PWA scope and generated theme align',async()=>{
   const manifest=JSON.parse(await read('app.json')),pwa=JSON.parse(await read('manifest.webmanifest'));
   assert(validateManifest(manifest));assert.deepEqual(manifest,APP);
-  assert.equal(APP.id,'calendar');assert.equal(APP.version,'1.0.0');
+  assert.equal(APP.id,'calendar');assert.equal(APP.version,'1.0.1');
   assert.deepEqual(APP.capabilities,{embedded:true,viewerProtocol:true,offline:true,localWidgets:true});
   assert.deepEqual(APP.widgets,['agenda']);
   assert.equal(resolveEntry('https://example.test/calendar/',APP,'calendar'),'https://example.test/calendar/');
@@ -125,4 +125,30 @@ test('shell references only local assets, contains all routes and no checklist-s
   assert(!/\b(?:src|href)="https?:/.test(html));
   assert(html.includes("script-src 'self'; style-src 'self'"));
   assert(html.includes('id="event-search" type="search"'));assert(html.includes('id="agenda-results"'));assert(html.includes('id="event-repeat"'));
+});
+
+
+test('visual artwork is optional, local, theme-specific and included in the offline shell',async()=>{
+  const css=await read('css/identity.css'),sw=await read('sw.js');
+  const files=JSON.parse(sw.match(/const FILES=(\[[\s\S]*?\]);/)[1]);
+  for(const [role,file] of Object.entries(defaultTheme.artwork)){
+    const path='assets/'+file,bytes=await readFile(new URL('../'+path,import.meta.url));
+    assert(bytes.subarray(0,4).equals(Buffer.from('RIFF'))&&bytes.subarray(8,12).equals(Buffer.from('WEBP')));
+    assert(files.includes(path));assert(css.includes('--cal-'+role+'-art: url("../'+path+'")'));
+  }
+  const alternate={...defaultTheme,artwork:undefined};
+  const clean=themeCss(validateTheme({...theme,presets:{...theme.presets,plain:alternate}}));
+  assert.match(clean,/\.ms-theme\[data-theme="plain"\] \{[^}]*--cal-workspace-art: none;[^}]*--cal-header-art: none;/);
+  for(const bad of ['https://example.com/image.webp','../private.webp','a.png");color:red;']){
+    assert.throws(()=>validateTheme({...theme,presets:{...theme.presets,invalid:{...defaultTheme,artwork:{workspace:bad}}}}));
+  }
+});
+test('Slate & Ember art veils preserve text and focus contrast against even a white pixel',()=>{
+  const c=defaultTheme.colors;
+  const composite=weight=>'#'+c.background.slice(1).match(/../g).map(x=>Math.round(parseInt(x,16)*weight+255*(1-weight)).toString(16).padStart(2,'0')).join('');
+  for(const weight of [.81,.82]){
+    const background=composite(weight);
+    for(const fg of ['text','muted','accent'])assert(ratio(c[fg],background)>=4.5);
+    for(const fg of ['focus','control-border'])assert(ratio(c[fg],background)>=3);
+  }
 });
