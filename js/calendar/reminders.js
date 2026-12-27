@@ -1,7 +1,7 @@
 import {createLocalStore,withAppLock} from '../../vendor/dashboard-core-1.0.0/js/storage/local.js';
 import {shape} from '../../vendor/dashboard-core-1.0.0/js/platform/contracts.js';
 import {browserTimeZone} from '../data/dates.js';
-import {dueReminders,reminderWindow,GRACE,MAX_OFFSET} from './reminder-model.js';
+import {dueReminders,reminderStart,reminderWindow,GRACE,MAX_OFFSET} from './reminder-model.js';
 import {rangeChunks} from './list-model.js';
 import {gridQuery,projectEvents} from './month-model.js';
 
@@ -17,8 +17,9 @@ export function reminderStores({storage,locks}={}){
     try{return await withAppLock('calendar',PREF,()=>{const before=read();if(!before.ok)return before;return prefs.write({...before.value,...patch},{expectedRaw:before.raw??null});},lockOpts);}
     catch{return {ok:false,reason:'coordination-unavailable'};}
   }
-  async function claim(due,now){
-    try{return await withAppLock('calendar',PREF,()=>{
+  async function claim(due,now,{isCurrent=()=>true}={}){
+    try{return await withAppLock('calendar',PREF,async()=>{
+      if(!await isCurrent())return {ok:false,reason:'changed'};
       const pref=read();if(!pref.ok||!pref.value.enabled)return {ok:pref.ok,items:[],reason:pref.reason};
       const before=ledger.read();if(!before.ok)return before;
       const retained=(before.value??[]).filter(x=>x.at>now-2*GRACE),seen=new Set(retained.map(x=>x.key));
@@ -52,11 +53,12 @@ export async function readReminderRange(repo,range,zone,isCurrent=()=>true){
 export const REMINDER_IDS=['reminders-enabled','reminders-system','reminders-default','reminders-status','reminder-alerts','reminder-items','reminder-dismiss'];
 export function createReminders({doc=document,win=window,getRepository,notify=()=>{},openEvent=()=>{},stores=reminderStores(),clock=()=>Date.now(),getZone=browserTimeZone}={}){
   const $=id=>doc.getElementById(id),status=message=>{$('reminders-status').textContent=message;};
-  let running=false,again=false,cache=null,epoch=0,alerts=[];
+  let running=false,again=false,cache=null,epoch=0,alerts=[],permissionPending=false;
   function preferences(){
     const p=stores.read(),v=p.ok?p.value:{enabled:false,system:false,defaultMinutes:null};
     $('reminders-enabled').checked=v.enabled;$('reminders-system').checked=v.system;$('reminders-default').value=v.defaultMinutes===null?'none':String(v.defaultMinutes);
-    $('reminders-system').disabled=!v.enabled;
+    $('reminders-system').disabled=!v.enabled||permissionPending;
+    if(!v.enabled&&alerts.length){alerts=[];draw();}
     if(!p.ok)status('Reminder preferences unreadable; alerts are paused.');
     else if(!v.enabled)status('Reminders paused on this device.');
     else if(v.system&&win.Notification?.permission!=='granted')status('System notification permission unavailable. In-app reminders still work.');
@@ -70,20 +72,26 @@ export function createReminders({doc=document,win=window,getRepository,notify=()
   $('reminders-default').addEventListener('change',()=>void change({defaultMinutes:$('reminders-default').value==='none'?null:Number($('reminders-default').value)}));
   $('reminders-system').addEventListener('change',async()=>{
     if(!$('reminders-system').checked){await change({system:false});return;}
+    if(permissionPending)return;permissionPending=true;$('reminders-system').disabled=true;
+    let errorMessage='';
     try{
       if(!win.Notification||!win.isSecureContext)throw Error('System notifications are unavailable in this browser.');
       const permission=win.Notification.permission==='granted'?'granted':await win.Notification.requestPermission();
       if(permission!=='granted')throw Error('System notifications were not allowed.');
-      await change({system:true});
-    }catch(e){preferences();status(e.message||'Notification permission unavailable.');}
+      const current=stores.read();if(current.ok&&current.value.enabled)await change({system:true});
+    }catch(e){errorMessage=e.message||'Notification permission unavailable.';}
+    finally{permissionPending=false;preferences();if(errorMessage)status(errorMessage);}
   });
   function draw(){
-    $('reminder-alerts').hidden=!alerts.length;
-    $('reminder-items').replaceChildren(...alerts.map(item=>{
-      const row=doc.createElement('button');row.type='button';row.className='ms-button reminder-alert-item';
+    const panel=$('reminder-alerts'),items=$('reminder-items'),focused=doc.activeElement,key=items.contains(focused)?focused.dataset.reminderKey:null;
+    const hadFocus=!!key||focused===$('reminder-dismiss');
+    let restore=null;panel.hidden=!alerts.length;
+    items.replaceChildren(...alerts.map(item=>{
+      const row=doc.createElement('button');row.type='button';row.className='ms-button reminder-alert-item';row.dataset.reminderKey=item.key;if(key===item.key)restore=row;
       row.textContent=item.event.title+' · '+(item.event.allDay?'All day':new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.start)));
       row.addEventListener('click',()=>{openEvent(item.event,row);alerts=alerts.filter(x=>x.key!==item.key);draw();});return row;
     }));
+    if(key&&restore)restore.focus?.({preventScroll:true});else if(hadFocus&&(key||!alerts.length))(alerts.length?$('reminder-dismiss'):$('new-event'))?.focus?.({preventScroll:true});
   }
   $('reminder-dismiss').addEventListener('click',()=>{alerts=[];draw();});
   async function systemAlert(){
@@ -97,7 +105,8 @@ export function createReminders({doc=document,win=window,getRepository,notify=()
   async function tick(){
     if(running){again=true;return;}
     const repo=getRepository(),p=stores.read(),now=clock(),zone=getZone();
-    if(!repo||!p.ok||!p.value.enabled||doc.hidden&&!(p.value.system&&win.Notification?.permission==='granted'))return;
+    if(!repo||!p.ok||!p.value.enabled){if(alerts.length){alerts=[];draw();}return;}
+    if(doc.hidden&&!(p.value.system&&win.Notification?.permission==='granted'))return;
     running=true;const mark=epoch;
     try{
       if(!cache||cache.repo!==repo||cache.zone!==zone||now-cache.at>=300000||now<cache.at){
@@ -108,11 +117,27 @@ export function createReminders({doc=document,win=window,getRepository,notify=()
       // Never deliver stale timing following a concurrent edit.
       if(await repo.readRevision()!==cache.revision){cache=null;again=true;return;}
       if(epoch!==mark||doc.hidden&&!(p.value.system&&win.Notification?.permission==='granted')||getRepository()!==repo)return;
+      // Reconcile already-visible alerts after edits, cancellations and restores.
+      if(alerts.length){
+        const current=new Map(cache.events.map(e=>[e.id,e]));
+        const next=alerts.flatMap(item=>{
+          const event=current.get(item.event.id);if(!event)return [];
+          const start=reminderStart(event.timing,zone);
+          return event.reminders.some(r=>event.id+'|'+r.id+'|'+(start-r.minutesBefore*60000)===item.key)?[{...item,event,start}]:[];
+        });if(next.length!==alerts.length||next.some((item,i)=>item.event!==alerts[i].event||item.start!==alerts[i].start)){alerts=next;draw();}
+      }
+      if($('reminders-status').textContent.startsWith('Reminder delivery unavailable')||$('reminders-status').textContent.startsWith('Reminders could not be checked'))preferences();
       const items=dueReminders(cache.events,clock(),zone);
       if(!items.length)return;
-      const deliveryTime=clock();const result=await stores.claim(items.filter(item=>item.at>deliveryTime-GRACE&&item.at<=deliveryTime),deliveryTime);
+      const deliveryTime=clock();const revision=cache.revision;
+      const result=await stores.claim(items.filter(item=>item.at>deliveryTime-GRACE&&item.at<=deliveryTime),deliveryTime,{isCurrent:async()=>{
+        if(epoch!==mark||getRepository()!==repo||clock()-deliveryTime>=GRACE)return false;
+        const current=await repo.readRevision(),pref=stores.read();
+        return clock()-deliveryTime<GRACE&&current===revision&&epoch===mark&&getRepository()===repo&&pref.ok&&pref.value.enabled&&(!doc.hidden||pref.value.system&&win.Notification?.permission==='granted');
+      }});
+      if(result.reason==='changed'){cache=null;if(epoch!==mark||getRepository()===repo&&!doc.hidden)again=true;return;}
       if(!result.ok){status('Reminder delivery unavailable ('+result.reason+').');return;}
-      if(!result.items?.length)return;
+      if(!result.items?.length||epoch!==mark||getRepository()!==repo||!stores.read().value?.enabled)return;
       alerts=[...alerts,...result.items].slice(-100);draw();notify(result.items.length===1?'Event reminder':'Calendar reminders');
       if(result.system)void systemAlert();
     }catch(e){status('Reminders could not be checked. '+(e.message??''));}

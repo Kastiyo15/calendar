@@ -1,3 +1,17 @@
+# CAL-13 — v1.0.0 initial-release candidate
+
+## Verified
+- `npm run build`, `npm run check` and 96 automated tests pass (87 existing and 9 new focused CAL-13 regressions).
+- New tests cover preview focus return, stale asynchronous catalog reads, correct reporting after a committed restore/import, malformed UTF-8, reminder cancellation/reconciliation and lock-time revision checks, widget rollover/same-millisecond update, ICS validation, month grid accessibility and modifier-key handling.
+- No data schema changes, new runtime dependencies, sample data, or vendor changes. Existing local Calendar data and independently opted-in preferences remain intact.
+
+## Required native acceptance before treating 1.0.0 as fully verified
+The native browser executable was not available in the implementation environment. The separate `npm run test:browser` gate is provided but has not been executed here. GitHub Actions runs it on the candidate. It uses a random loopback origin and fresh Chromium profile: first-use dialogs, Month keyboard navigation, Week/Day, drag a single recurring occurrence, simultaneous tabs and stale edits, Agenda/Search, private counts and recovery opt-in/revocation, real JSON download, explicit ICS preview/cancel/import, restore, 320/390 px layouts, offline reload, native IndexedDB and viewer handshake. To run locally, see README.md.
+
+Additionally check on your own devices with synthetic records: touch scheduling and resizing, 200% zoom, keyboard-only operation and focus in every editor, screen reader announcements/reading order, forced colours, reduced motion, mobile safe areas; browser/OS notification permissions and delivery while open; sample ICS interoperability with the target calendar; embed from the real same-origin MySpace registry and verify widgets/recovery status. Export a private backup before updating your live instance. Do not use personal data for public test fixtures or CI.
+
+---
+
 # CAL-10/11/12 verification
 
 ## Automated

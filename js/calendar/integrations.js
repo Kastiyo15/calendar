@@ -1,4 +1,4 @@
-import {createWidgetPublisher,widgetKey} from '../../vendor/dashboard-core-1.0.0/js/widgets/widgets.js';
+import {createWidgetPublisher,widgetKey,readWidget} from '../../vendor/dashboard-core-1.0.0/js/widgets/widgets.js';
 import {withAppLock} from '../../vendor/dashboard-core-1.0.0/js/storage/local.js';
 import {shape} from '../../vendor/dashboard-core-1.0.0/js/platform/contracts.js';
 import {browserTimeZone,civilDateInZone,addCivilDays} from '../data/dates.js';
@@ -18,7 +18,7 @@ export function agendaSnapshot(events,{now=Date.now(),zone=browserTimeZone(),hid
   return {contractVersion:1,appId:APP,widgetId:WIDGET,updatedAt:new Date(now).toISOString(),expiresAt:new Date(now+15*60000).toISOString(),privacy:'private',
     content:{headline:{label:'Today',value:String(on(today))},stats:[{label:'Tomorrow',value:String(on(tomorrow))},{label:'7 days incl. today',value:String(total)}]}};
 }
-export function createIntegrations({storage=()=>globalThis.localStorage,locks=globalThis.navigator?.locks,getRepository,getHiddenIds=()=>[],getZone=browserTimeZone,clock=()=>Date.now(),onWidget=()=>{}}={}){
+export function createIntegrations({storage=()=>globalThis.localStorage,locks=globalThis.navigator?.locks,getRepository,getHiddenIds=()=>[],getZone=browserTimeZone,clock=()=>Date.now(),onWidget=()=>{},onStatus=()=>{}}={}){
   const get=()=>typeof storage==='function'?storage():storage;
   const opt=key=>{try{return get().getItem(key)==='yes';}catch{return false;}};
   const widgetEnabled=()=>opt(WIDGET_PREF),recoveryEnabled=()=>opt(RECOVERY_PREF);
@@ -35,8 +35,19 @@ export function createIntegrations({storage=()=>globalThis.localStorage,locks=gl
         const now=clock(),zone=getZone(),today=civilDateInZone(new Date(now).toISOString(),zone);
         const data=await readEventRange(repo,{startDate:today,endDateExclusive:addCivilDays(today,7)},zone);
         if(repo!==getRepository()||await repo.readRevision()!==data.revision||!widgetEnabled()){remove();return {ok:false,reason:'changed'};}
-        const snapshot=agendaSnapshot(data.events,{now:clock(),zone,hiddenIds:getHiddenIds()});
-        const r=publisher.publish(snapshot,{enabled:true,allowPrivate:true,now:clock()});
+        const completed=clock();
+        if(getZone()!==zone||civilDateInZone(new Date(completed).toISOString(),zone)!==today){remove();return {ok:false,reason:'changed'};}
+        const prior=readWidget(s,APP,WIDGET,{enabled:true,allowPrivate:true,now:completed});
+        const snapshot=agendaSnapshot(data.events,{now:completed,zone,hiddenIds:getHiddenIds()});
+        if(prior.ok){
+          const age=completed-Date.parse(prior.value.updatedAt);
+          if(!prior.stale&&age>=-1000&&age<60000&&JSON.stringify(prior.value.content)===JSON.stringify(snapshot.content))return {ok:true,unchanged:true};
+          if(age<=0&&age>=-1000){
+            const stamp=Date.parse(prior.value.updatedAt)+1;
+            snapshot.updatedAt=new Date(stamp).toISOString();snapshot.expiresAt=new Date(stamp+15*60000).toISOString();
+          }
+        }
+        const r=publisher.publish(snapshot,{enabled:true,allowPrivate:true,now:completed});
         if(r.ok&&!r.unchanged)onWidget(WIDGET);
         if(!r.ok)remove();
         return r;
@@ -70,11 +81,19 @@ export function createIntegrations({storage=()=>globalThis.localStorage,locks=gl
     if(locks?.request)return widget?widgetRun(false):recoveryRun(false);
     return safe(()=>{const s=get();s.removeItem(key);s.removeItem(shared);if(widget)onWidget(WIDGET);return {ok:true};});
   }
-  let queued=null,running=false;
+  let queued=false,running=null,backgroundError=false;
   function refresh(){
-    if(running){queued=true;return;}
-    running=true;
-    return Promise.all([widgetRun(),recoveryRun()]).finally(()=>{running=false;if(queued){queued=null;void refresh();}});
+    if(running){queued=true;return running;}
+    running=(async()=>{
+      do{
+        queued=false;
+        const [widget,recovery]=await Promise.all([widgetRun(),recoveryRun()]);
+        const failed=[widgetEnabled()&&!widget.ok?['Agenda widget',widget.reason]:null,recoveryEnabled()&&!recovery.ok?['Recovery status',recovery.reason]:null].filter(Boolean);
+        if(failed.length){backgroundError=true;onStatus(failed.map(([name,reason])=>name+' unavailable ('+reason+').').join(' '));}
+        else if(backgroundError){backgroundError=false;onStatus('Sharing status refreshed.');}
+      }while(queued);
+    })().finally(()=>{running=null;});
+    return running;
   }
   return {widgetEnabled,recoveryEnabled,refresh,noteExport:()=>recoveryRun(undefined,true),setWidget:value=>value?widgetRun(true):disable(WIDGET_PREF,widgetKey(APP,WIDGET),true),
     setRecovery:value=>value?recoveryRun(true):disable(RECOVERY_PREF,RECOVERY_KEY),keys:[WIDGET_PREF,RECOVERY_PREF]};

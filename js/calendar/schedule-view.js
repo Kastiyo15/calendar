@@ -19,7 +19,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     for(const node of slots.values())if(!node.dataset.slotKey.endsWith('|all'))node.tabIndex=-1;
     target.tabIndex=0;focusKey=target.dataset.slotKey;target.focus();return true;
   }
-  function focusSelected(){headers.get(state?.selectedDate)?.focus({preventScroll:true});}
+  function focusSelected(){revealSelected();headers.get(state?.selectedDate)?.focus({preventScroll:true});}
   function revealSelected(){
     const node=headers.get(state?.selectedDate);
     if(node&&scroller.clientWidth&&typeof node.getBoundingClientRect==='function'){
@@ -129,7 +129,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
         slot.addEventListener('focus',()=>{if(slot.disabled)return;for(const n of slots.values())if(!n.dataset.slotKey.endsWith('|all'))n.tabIndex=-1;slot.tabIndex=0;focusKey=slot.dataset.slotKey;});
         slot.addEventListener('click',()=>openCreate(date,{minute},slot));
         slot.addEventListener('keydown',e=>{
-          if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+          if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
           e.preventDefault();let nextDate=date,nextMinute=minute;
           if(e.key==='ArrowUp')nextMinute-=SLOT_MINUTES;
           if(e.key==='ArrowDown')nextMinute+=SLOT_MINUTES;

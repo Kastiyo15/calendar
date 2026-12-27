@@ -57,7 +57,7 @@ function dateValue(p,zone,warning){
 }
 function duration(value){
   const m=/^([+-])?P(?:(\d+)W|(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/.exec(value);
-  if(!m||!m.slice(2).some(x=>x!==undefined))fail('Unsupported duration.');
+  if(!m||value.endsWith('T')||!m.slice(2).some(x=>x!==undefined))fail('Unsupported duration.');
   const days=Number(m[2]??0)*7+Number(m[3]??0),seconds=Number(m[4]??0)*3600+Number(m[5]??0)*60+Number(m[6]??0);
   if(!Number.isSafeInteger(days*86400+seconds)||days>3660||seconds>3660*86400)fail('Duration outside supported range.');
   return {days,seconds,sign:m[1]==='-'?-1:1,total:(days*86400+seconds)*(m[1]==='-'?-1:1)};
@@ -114,7 +114,7 @@ function alarms(node,t,warn){
   const list=[];
   for(const a of node.children){
     if(a.name!=='VALARM')fail('Unsupported event component '+a.name+'.');
-    if(a.children.length||one(a,'ACTION',true).value!=='DISPLAY'||one(a,'REPEAT')||one(a,'DURATION')||one(a,'ATTACH'))fail('Only simple display alarms are supported.');
+    if(a.children.length||one(a,'ACTION',true).value.toUpperCase()!=='DISPLAY'||one(a,'REPEAT')||one(a,'DURATION')||one(a,'ATTACH'))fail('Only simple display alarms are supported.');
     const trigger=one(a,'TRIGGER',true);
     if(trigger.params.RELATED&&trigger.params.RELATED!=='START'||trigger.params.VALUE&&trigger.params.VALUE!=='DURATION'||Object.keys(trigger.params).some(k=>!['RELATED','VALUE'].includes(k)))fail('Only start-relative alarms are supported.');
     const minutesBefore=(t.kind==='all-day'?540:0)-duration(trigger.value).total/60;
@@ -136,6 +136,7 @@ function checkNode(node,warn){
     if(['ATTACH','ATTENDEE','ORGANIZER','URL','CATEGORIES','GEO','CLASS','TRANSP','CONTACT','RELATED-TO','CONFERENCE'].includes(p.name))warn('Calendar imports event details only; ancillary metadata is not retained.');
     else if(!['UID','DTSTAMP','DTSTART','DTEND','DURATION','SUMMARY','LOCATION','DESCRIPTION','RRULE','EXDATE','RECURRENCE-ID','STATUS','SEQUENCE','CREATED','LAST-MODIFIED','PRIORITY'].includes(p.name)&&!p.name.startsWith('X-'))warn('Some ancillary ICS properties are not retained.');
   }
+  const status=one(node,'STATUS')?.value.toUpperCase();if(status&&!['CANCELLED','CONFIRMED','TENTATIVE'].includes(status))fail('Unsupported event status.');if(status==='TENTATIVE')warn('Tentative events are imported as ordinary events.');
   const rid=one(node,'RECURRENCE-ID');if(rid?.params.RANGE)fail('RANGE recurrence changes are not supported.');
 }
 export function parseICS(raw,{name='Imported calendar',color='#7AA9EF',zone=browserTimeZone()}={}){
@@ -153,7 +154,7 @@ export function parseICS(raw,{name='Imported calendar',color='#7AA9EF',zone=brow
   const events=[],exceptions=[];
   for(const [uid,{base,overrides}] of groups){
     if(!base)fail('An exception has no series master.');
-    if(one(base,'STATUS')?.value==='CANCELLED'){if(overrides.length)fail('Cancelled master has exceptions.');warn('Cancelled standalone events are omitted.');continue;}
+    if(one(base,'STATUS')?.value.toUpperCase()==='CANCELLED'){if(overrides.length)fail('Cancelled master has exceptions.');warn('Cancelled standalone events are omitted.');continue;}
     const t=timing(base,zone,warn),event=makeEvent({calendarId:calendar.id,...content(base,t,warn),recurrence:rule(base,t,zone,warn),external:{source:'ics',sourceId:uid}});
     const byKey=new Map();
     function add(key,kind,override=null){
@@ -168,7 +169,7 @@ export function parseICS(raw,{name='Imported calendar',color='#7AA9EF',zone=brow
       if(one(n,'RRULE')||many(n,'EXDATE').length)fail('Nested recurrence on an exception is unsupported.');
       const rid=one(n,'RECURRENCE-ID'),key=keyFor(rid,event,zone,warn);
       if(seenOverrides.has(key))fail('Duplicate occurrence override.');seenOverrides.add(key);
-      if(one(n,'STATUS')?.value==='CANCELLED'){if(!byKey.has(key))add(key,'cancel');continue;}
+      if(one(n,'STATUS')?.value.toUpperCase()==='CANCELLED'){if(!byKey.has(key))add(key,'cancel');continue;}
       if(byKey.get(key)?.kind==='cancel')byKey.delete(key); // EXDATE + moved override is common
       const ot=timing(n,zone,warn);add(key,'override',content(n,ot,warn,event));
     }

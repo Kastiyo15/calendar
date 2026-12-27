@@ -492,3 +492,23 @@ body[data-calendar-dragging="true"],body[data-calendar-dragging="true"] *{cursor
 .reminder-add-row label{display:grid;gap:4px;flex:1;min-width:0}
 .reminder-add-row .ms-input{width:100%;min-width:0}
 @media(max-width:520px){.data-row{flex-direction:column;align-items:stretch}.data-actions{width:100%}.settings-select{max-width:160px}.setting-row .ms-button{flex-shrink:0}.reminder-add-row{flex-wrap:wrap}}
+
+/* CAL-13: keep long labels, narrow settings and focus indicators inside the layout. */
+.setting-row>div,.setting-row>span,.setting-row>label,.settings-select{min-width:0;overflow-wrap:anywhere}
+.settings-section-heading>h3,.day-heading-actions,.reminder-alert-item{min-width:0;overflow-wrap:anywhere}
+.settings-section{overflow:visible}
+.reminder-alert-item{max-width:100%}
+.event-list-date,.event-list-title,.event-list-meta{overflow-wrap:anywhere}
+@media(max-width:520px){
+  .setting-row:not(label):has(>.ms-button){flex-direction:column;align-items:flex-start}
+  .setting-row .ms-button,.settings-section-heading .ms-button{max-width:100%;white-space:normal}
+  .day-heading-actions .mini-arrow{min-height:44px;width:44px}
+}
+@media(max-width:360px){
+  .editor-date-row{grid-template-columns:minmax(0,1fr)}
+  .settings-section-heading{flex-wrap:wrap}
+}
+@media(forced-colors:active){
+  :focus-visible{outline-color:Highlight!important}
+  .month-event,.schedule-event,.schedule-all-event,.reminder-alerts{border:1px solid ButtonText}
+}

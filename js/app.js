@@ -61,12 +61,14 @@ calendarDrag=createDragController({doc:document,win:window,preview:$('calendar-d
       throw error;
     }
     if(!record)return;
+    try{
     if(app.dataset.route==='calendar'&&!editors.isOpen&&calendarRepository===repo&&monthController.view===view&&monthController.selection.selectedDate===selected){
       const {start,last}=displayDates(timing,browserTimeZone()),date=targetDate<start?start:targetDate>last?last:targetDate;
       monthController.showDate(date);
     }
     await handleMutation({kind:'event',action:'update',record,preserveDate:true});
     toast.show((mode==='move'?'Event moved.':'Event resized.')+(event.seriesId?' This occurrence only.':''));
+    }catch{try{refreshCalendar();}catch{}toast.show('Scheduling change saved. Reload Calendar if the view has not refreshed.');}
   },
   onError:message=>toast.show(message)
 });
@@ -150,6 +152,7 @@ let changes=null;
 try{if(typeof window.BroadcastChannel==='function')changes=new window.BroadcastChannel('myspace-app-calendar-data');}catch{}
 changes?.addEventListener('message',event=>{if(event.data?.type==='changed')refreshCalendar();});
 async function handleMutation({kind,action,record,preserveDate=false}){
+  try{changes?.postMessage({type:'changed'});}catch{}
   if(kind==='event'&&action!=='delete'&&!preserveDate&&app.dataset.route==='calendar'){
     const timing=record.timing,zone=browserTimeZone(),selected=monthController.selection.selectedDate;
     const first=timing.kind==='all-day'?timing.startDate:civilDateInZone(timing.startInstant,zone);
@@ -157,10 +160,9 @@ async function handleMutation({kind,action,record,preserveDate=false}){
     if(selected<first||selected>last)monthController.showDate(selected>=first&&selected<=last?selected:first);
   }
   if(kind==='calendar'&&action==='delete'&&hiddenIds.includes(record.id))changeVisibility(record.id,true);
-  try{changes?.postMessage({type:'changed'});}catch{}
   await Promise.all([monthController.refresh(),refreshCatalog(),eventLists.refresh()]);
   reminders?.refresh();if(app.dataset.route==='settings')void backupControls?.refresh();void integrations?.refresh();
-  if(!editors.isOpen&&document.activeElement===document.body){
+  if(kind!=='data'&&!editors.isOpen&&document.activeElement===document.body){
     if(app.dataset.route==='calendar')monthController.focusSelectedDate();
     else if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
   }
@@ -211,8 +213,8 @@ loadPreferences();
 const viewer=connectViewer({onReady:()=>void integrations?.refresh(),routes,onNavigate:route=>{if(!editors.isOpen)setRoute(route);}});
 reminders=createReminders({getRepository:()=>calendarRepository,notify:m=>toast.show(m),openEvent:(event,trigger)=>void editors.openEvent({id:event.seriesId??event.id,occurrenceKey:event.occurrenceKey,trigger})});
 integrations=createIntegrations({getRepository:()=>calendarRepository,getHiddenIds:()=>{
-  const v=visibility.read();if(!v.ok)throw Error('Visibility preference unavailable.');return v.hiddenIds;
-},onWidget:id=>viewer.widgetChanged(id)});
+  const v=visibility.read();if(!v.ok)throw Error('Visibility preference unavailable.');return [...new Set([...v.hiddenIds,...hiddenIds])];
+},onWidget:id=>viewer.widgetChanged(id),onStatus:message=>{$('integration-status').textContent=message;}});
 bindIntegrations({adapter:integrations});
 backupControls=createBackupControls({getRepository:()=>calendarRepository,onMutation:handleMutation,onExport:()=>integrations.noteExport(),notify:m=>toast.show(m)});
 window.setInterval?.(()=>{if(!document.hidden)void integrations.refresh();},5*60000);

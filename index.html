@@ -107,7 +107,7 @@
             <label class="list-field"><span>Event type</span><select class="ms-input" id="agenda-type"><option value="all">All events</option><option value="timed">Timed</option><option value="all-day">All day</option><option value="recurring">Recurring</option></select></label>
             <div class="list-filter-footer"><label><input id="agenda-include-hidden" type="checkbox"> Include hidden calendars</label><button class="ms-button" id="agenda-reset" type="button">Reset</button></div>
           </div>
-          <div class="list-result-heading"><p id="agenda-status" role="status" class="muted">Loading events…</p><button class="ms-button" id="agenda-refresh" type="button">Refresh</button></div>
+          <div class="list-result-heading"><p id="agenda-status" tabindex="-1" role="status" class="muted">Loading events…</p><button class="ms-button" id="agenda-refresh" type="button">Refresh</button></div>
           <div id="agenda-results" class="event-list-results"></div><button id="agenda-more" class="ms-button list-more" type="button" hidden>Load more</button>
         </section>
         <section id="search-page" class="page list-page" aria-label="Search" hidden>
@@ -120,7 +120,7 @@
             <label class="list-field"><span>Event type</span><select class="ms-input" id="search-type"><option value="all">All events</option><option value="timed">Timed</option><option value="all-day">All day</option><option value="recurring">Recurring</option></select></label>
             <div class="list-filter-footer"><label><input id="search-include-hidden" type="checkbox"> Include hidden calendars</label><button class="ms-button" id="search-reset" type="button">Reset</button></div>
           </div>
-          <div class="list-result-heading"><p id="search-status" role="status" class="muted">Loading events…</p><button class="ms-button" id="search-refresh" type="button">Refresh</button></div>
+          <div class="list-result-heading"><p id="search-status" tabindex="-1" role="status" class="muted">Loading events…</p><button class="ms-button" id="search-refresh" type="button">Refresh</button></div>
           <div id="search-results" class="event-list-results"></div><button id="search-more" class="ms-button list-more" type="button" hidden>Load more</button>
         </section>
         <section id="settings-page" class="page settings-page" aria-label="Settings" hidden>
@@ -142,7 +142,7 @@
             <div class="setting-row"><div><strong>Full JSON backup</strong><p class="muted">All calendars, events, series and exceptions. Contains personal data.</p></div><button id="backup-export" class="ms-button" type="button" disabled>Export backup</button></div>
             <div class="setting-row data-row"><div><strong>Restore a backup</strong><p class="muted">Replaces Calendar records only, after confirmation.</p></div><div class="data-actions"><label class="editor-field"><span>JSON file</span><input id="backup-file" class="ms-input" type="file" accept=".json,application/json"></label><button id="backup-preview" class="ms-button" type="button" disabled>Preview restore</button></div></div>
             <div class="setting-row"><div><strong>Local recovery copy</strong><p id="recovery-status" class="muted" role="status">Checking recovery…</p></div><button id="recovery-preview" class="ms-button" type="button" disabled>Preview recovery</button></div>
-            <p id="data-status" class="setting-status muted" role="status"></p>
+            <p id="data-status" tabindex="-1" class="setting-status muted" role="status"></p>
             <section id="data-preview" class="confirm-panel" hidden aria-labelledby="data-preview-title"><h3 id="data-preview-title" tabindex="-1"></h3><p id="data-preview-summary"></p><ul id="data-preview-warnings" class="muted preview-warnings"></ul><div class="confirm-actions"><button id="data-cancel" class="ms-button" type="button">Cancel</button><button id="data-confirm" class="ms-button ms-button--primary" type="button">Confirm</button></div></section>
           </section>
           <section class="settings-section"><h3>MySpace integrations</h3>

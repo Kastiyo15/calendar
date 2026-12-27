@@ -35,7 +35,7 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
   }
   function render(kind){
     const s=state[kind],result=$(kind+'-results'),status=$(kind+'-status'),more=$(kind+'-more');
-    const previous=result.contains(doc.activeElement)?doc.activeElement?.dataset.listEvent:null;
+    const previous=result.contains(doc.activeElement)?doc.activeElement?.dataset:null;
     let restore=null;
     const rows=s.data?filterEvents(s.data.events,settings(kind),s.range.startDate):[];
     const display=rows.slice(0,s.limit);
@@ -43,7 +43,7 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
     for(const event of display){
       if(event.groupDate!==groupDate){
         groupDate=event.groupDate;const group=el('section','event-list-group');
-        const dateButton=el('button','event-list-date',formatCivilDate(groupDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));dateButton.type='button';dateButton.setAttribute('aria-label','Open '+dateButton.textContent+' in calendar');
+        const dateButton=el('button','event-list-date',formatCivilDate(groupDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));dateButton.type='button';dateButton.dataset.listDate=groupDate;if(previous?.listDate===groupDate)restore=dateButton;dateButton.setAttribute('aria-label','Open '+dateButton.textContent+' in calendar');
         const date=groupDate;dateButton.addEventListener('click',()=>onShowDate?.(date));
         group.append(dateButton);list=el('ul','event-list-rows');group.append(list);sections.push(group);
       }
@@ -56,10 +56,10 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
       const dot=el('span','event-dot');dot.style.setProperty('--event-color',event.color);dot.setAttribute('aria-hidden','true');
       const arrow=el('span','event-list-arrow','›');arrow.setAttribute('aria-hidden','true');
       button.append(when,dot,content,arrow);button.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,button,event.occurrenceKey));
-      if(previous===event.id)restore=button;
+      if(previous?.listEvent===event.id)restore=button;
       item.append(button);list.append(item);
     }
-    result.replaceChildren(...sections);restore?.focus({preventScroll:true});
+    result.replaceChildren(...sections);if(previous)(restore??status).focus({preventScroll:true});
     if(s.status)status.textContent=s.status;
     else if(rows.length)status.textContent=rows.length+' '+(rows.length===1?'event':'events')+(display.length<rows.length?' · Showing '+display.length:'');
     else status.textContent=s.data?'No matching events in this date range.':'Choose a date range.';
@@ -68,16 +68,19 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
   async function load(kind=route){
     if(!kind||!state[kind])return;
     const token=++generation,s=state[kind],repo=getRepository();
-    s.limit=PAGE_SIZE;s.data=null;s.status='Loading events…';
+    s.status='Loading events…';
     try{
-      const range=rangeFor(kind);s.range=range;
+      const range=rangeFor(kind);
+      if(s.range?.startDate!==range.startDate||s.range?.endDateExclusive!==range.endDateExclusive){s.data=null;s.limit=PAGE_SIZE;}
+      else if(s.data)s.status='Refreshing events…';
+      s.range=range;
       if(kind==='agenda')$('agenda-date').textContent=formatCivilDate(range.startDate,{day:'numeric',month:'short',year:'numeric'})+' – '+formatCivilDate(addCivilDays(range.endDateExclusive,-1),{day:'numeric',month:'short',year:'numeric'});
       if(!repo)throw new Error('Calendar storage is unavailable.');
       render(kind);
       const result=await readEventRange(repo,range,getZone(),()=>generation===token&&route===kind&&getRepository()===repo);
       if(!result||token!==generation||route!==kind)return;
       s.data=result;s.status='';updateCalendarOptions(kind,result.calendars);
-    }catch(e){if(token!==generation||route!==kind)return;s.status=e.message||'Could not load events.';}
+    }catch(e){if(token!==generation||route!==kind)return;s.data=null;s.status=e.message||'Could not load events.';}
     render(kind);
   }
   function setReady(value){const ready=!!value;for(const id of ['agenda-prev','agenda-next','agenda-today','agenda-range','agenda-query','agenda-calendar','agenda-type','agenda-include-hidden','agenda-reset','agenda-refresh','event-search','search-from','search-to','search-calendar','search-type','search-include-hidden','search-reset','search-refresh'])$(id).disabled=!ready;}

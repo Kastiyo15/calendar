@@ -84,10 +84,10 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     cell.append(button);if(!mini)monthCells.set(day.date,cell);
     return cell;
   }
-  function eventChip(segment){
+  function eventChip(segment,date){
     const {event,startColumn,endColumn,lane,continuesBefore,continuesAfter}=segment;
     const chip=el(onEditEvent?'button':'div','month-event');
-    if(onEditEvent){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title);chip.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,chip,event.occurrenceKey));}
+    if(onEditEvent){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title+' · '+eventTimeLabel(event,date)+' · '+event.calendarName);chip.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,chip,event.occurrenceKey));}
     else chip.setAttribute('aria-hidden','true');
     chip.title=event.title;
     chip.dataset.continuesBefore=String(continuesBefore);chip.dataset.continuesAfter=String(continuesAfter);
@@ -113,7 +113,13 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       for(let i=0;i<week.length;i++)row.append(dayCell(week[i],i,mini,byDate.get(week[i].date)));
       if(!mini){
         const layout=layoutWeek(week,visibleEvents());
-        for(const segment of layout.segments)row.append(eventChip(segment));
+        for(const segment of layout.segments){
+          const chip=eventChip(segment,week[segment.startColumn].date),cell=monthCells.get(week[segment.startColumn].date);
+          // The chip spans CSS columns, but belongs to its starting day in the accessibility tree.
+          chip.id='month-chip-'+week[segment.startColumn].date+'-'+segment.lane;
+          if(onEditEvent&&cell)cell.setAttribute('aria-owns',[cell.getAttribute('aria-owns'),chip.id].filter(Boolean).join(' '));
+          row.append(chip);
+        }
         layout.hidden.forEach((count,column)=>{
           if(!count)return;
           const more=el('span','month-more','+'+count+' more');more.setAttribute('aria-hidden','true');
@@ -166,7 +172,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       const content=el('div','day-event-content');content.append(el('strong','day-event-title',event.title),
         el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName+(event.isRecurring?' · Repeats':'')));
       if(onEditEvent){
-        const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.setAttribute('aria-label','Edit '+event.title);
+        const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.setAttribute('aria-label','Edit '+event.title+' · '+eventTimeLabel(event,date)+' · '+event.calendarName);
         button.append(dot,content,el('span','event-edit-indicator','›'));
         if(drag&&activeView==='month'&&data.status==='ready'&&Number.isSafeInteger(event.revision)){
           button.append(dragHandle(doc,'move','drag-handle--agenda','Drag to another calendar day'));
@@ -236,7 +242,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     });
     root.addEventListener('keydown',e=>{
       const button=e.target.closest?.('[data-date]');
-      if(!button||!root.contains(button)||!keys.has(e.key)||button.disabled||e.altKey||e.ctrlKey||e.metaKey)return;
+      if(!button||!root.contains(button)||!keys.has(e.key)||button.disabled||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
       e.preventDefault();
       if(mini)revealMonth();
       transition(moveSelection(selection,e.key),root);

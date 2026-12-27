@@ -4,7 +4,7 @@ This document describes the new internal application data API, not the public My
 
 ## Storage structure
 
-Database: `myspace-app-calendar`. Physical IndexedDB version: 1. Record/backup schema: 1. These versions are independent of app release 0.3.0; the public manifest contract remains v1.
+Database: `myspace-app-calendar`. Physical IndexedDB version: 1. Record/backup schema: 1. These versions are independent of app release 1.0.0; the public manifest contract remains v1.
 
 | Store | Key | Purpose and indices |
 | --- | --- | --- |
