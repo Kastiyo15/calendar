@@ -4,6 +4,8 @@ import {
   formatCivilDate
 } from '../data/dates.js';
 
+import {expandSeries} from '../data/recurrence.js';
+
 // Full adjacent weeks plus conservative UTC query padding require room on both
 // sides of the supported civil-date range.
 export const MIN_MONTH='0002-01-01';
@@ -72,23 +74,27 @@ function eventSpan(event,zone){
   const lastDate=civilDateInZone(new Date(Date.parse(t.endInstant)-1).toISOString(),zone);
   return {startDate:first.slice(0,10),lastDate,startTime:first.slice(11,16),endTime:end.slice(11,16),endLocalDate:end.slice(0,10),allDay:false,clockFold:end<=first};
 }
-export function projectEvents(events,calendars,grid,zone){
+export function projectEvents(events,calendars,grid,zone,exceptions=[]){
   if(!validTimeZone(zone))throw new RangeError('Invalid display zone.');
   const calendarById=new Map(calendars.map(c=>[c.id,c]));
+  const bySeries=new Map();
+  for(const x of exceptions){const list=bySeries.get(x.seriesId)??[];list.push(x);bySeries.set(x.seriesId,list);}
   const projected=[];
-  let recurringPending=false;
+  function add(event,calendar){
+    const span=eventSpan(event,zone);
+    if(span.lastDate<grid.startDate||span.startDate>=grid.endDateExclusive)return;
+    if(projected.length>=5000)throw new RangeError('Too many events in this date range. Narrow the range.');
+    projected.push({id:event.id,title:event.title,calendarId:calendar.id,calendarName:calendar.name,color:calendar.color,
+      description:event.description??'',location:event.location??'',seriesId:event.seriesId??null,occurrenceKey:event.occurrenceKey??null,isRecurring:!!event.isRecurring,
+      timing:event.timing,...span,multiDay:span.startDate!==span.lastDate});
+  }
   for(const event of events){
     const calendar=calendarById.get(event.calendarId);
     if(!calendar)throw new Error('Event calendar is missing.');
-    // CAL-8 owns recurrence expansion and cancellation/override application.
-    // Never show a recurring master as though it were a confirmed occurrence.
-    const span=eventSpan(event,zone);
-    if(span.lastDate<grid.startDate||span.startDate>=grid.endDateExclusive)continue;
-    if(event.recurrence){recurringPending=true;continue;}
-    projected.push({id:event.id,title:event.title,calendarId:calendar.id,calendarName:calendar.name,color:calendar.color,
-      timing:event.timing,...span,multiDay:span.startDate!==span.lastDate});
+    if(event.recurrence)for(const instance of expandSeries(event,bySeries.get(event.id)??[],grid.startDate,grid.endDateExclusive))add(instance,calendar);
+    else add(event,calendar);
   }
-  return {events:projected,recurringPending};
+  return {events:projected,recurringPending:false};
 }
 const ordering=(a,b)=>Number(b.allDay)-Number(a.allDay)||Number(b.multiDay)-Number(a.multiDay)||
   compare(a.startDate,b.startDate)||compare(a.startTime,b.startTime)||compare(a.title,b.title)||compare(a.id,b.id);

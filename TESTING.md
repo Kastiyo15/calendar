@@ -1,3 +1,20 @@
+# CAL-7/8 verification
+
+## Automated
+- `npm run check && npm test`: 71 tests passed, including all CAL-2–6 regressions. New tests cover Agenda/Search range chunking, deduplication, search normalization, visibility and event-type filters, event routing and editor focus, daily/weekly/monthly/yearly patterns, count/until, BYDAY/BYMONTHDAY/BYSETPOS, leap-day handling, DST preservation/gaps/folds, cancellations, moved overrides, revision conflicts, split rollback and incompatible future exception refusal.
+- DOM + IndexedDB doubles exercise actual annual template creation, occurrence editing and cancellation, scope switching, entire-series edit/delete, following-scope split, and live list filtering. Existing storage tests now validate exact exception membership.
+- Native browser rendering is still pending: Chromium's launcher is present but its binary is unavailable. Use a temporary browser profile; the CAL-6 fixture also includes a repeating event that began before the displayed month. No production data was changed.
+
+## Browser acceptance
+1. Open Agenda; verify 7/30/60-day date ranges, previous/next and Today, search by title/location/notes, filter by calendar and event type, toggle Include hidden calendars, reset, and open a date or event. Create/update/delete an event from Agenda and confirm the route does not jump away.
+2. Search with a chosen past/future range including recurring and multi-day events. Test no results and invalid/reversed or >366-day ranges, reset, and Load more with >50 events. Compare to Month/Week/Day visibility. Confirm hidden calendars are excluded unless explicitly included; no duplicate result for a multi-day event spanning query chunks.
+3. Create daily with interval/count, weekly on selected weekdays, monthly on day 31 or ordinal weekday, yearly from the birthday, anniversary or annual holiday preset. Confirm the first event, future repeated instances, count/end date and skip behavior. A leap-day birthday should reappear only in leap years.
+4. In a London-zone disposable profile, create a weekly 09:00 timed series crossing March/October DST and a 01:30 series that encounters a gap/fold. Confirm local time remains consistent, gaps are skipped and repeated time uses the documented policy. All-day dates remain civil.
+5. Move one occurrence to another date/month, change its title, cancel another, and confirm originals are suppressed and other occurrences unchanged across all views. Open the same occurrence in two tabs and check the stale edit is rejected. Use This and following to edit a later occurrence; inspect earlier series, remaining count and compatible exceptions. Verify incompatible exceptions block split without data changes and series delete requires explicit confirmation.
+6. Check narrow/mobile widths for the list toolbars, result rows, filters, recurrence editor and weekday controls, plus keyboard focus, close/discard confirmations, reduced motion and offline existing-data updates. Test the updated service worker and storage on a disposable profile; no personal data or origin-wide storage clearing.
+
+---
+
 # CAL-6 verification
 
 ## Automated
@@ -87,7 +104,7 @@ Run `npm run check` and `npm test` to repeat the automated suite (Node 22+). Tes
 A browser executable was unavailable in the implementation environment. Browser layout, native CSP, service-worker and iframe behavior are not claimed as verified. Please use a disposable browser profile, not your production MySpace storage, to perform these checks:
 
 1. **Standalone/subpath:** serve the folder's parent with `python -m http.server 8000` and visit http://localhost:8000/calendar/. Confirm Calendar branding and no console errors/failed resources, no checklist or data entry. Confirm title, icon and theme.
-2. **Shell:** switch Month/Week/Day and verify the active pill moves, view heading updates, and buttons are keyboard-focusable. Calendar, Agenda, Search and Settings navigate reliably. Historical CAL-2 check: date navigation was intentionally disabled then; CAL-4 now enables genuine month navigation. Event search remains disabled; New event is enabled from CAL-5 when storage is available; production contains no sample records.
+2. **Shell:** switch Month/Week/Day and verify the active pill moves, view heading updates, and buttons are keyboard-focusable. Calendar, Agenda, Search and Settings navigate reliably. Historical CAL-2 check: date navigation was intentionally disabled then; CAL-4 now enables genuine month navigation. Event search was disabled until CAL-7; New event is enabled from CAL-5 when storage is available; production contains no sample records.
 3. **Sidebar:** collapse/expand via the header or Settings, refresh, confirm preference persists. Open a second tab and confirm sidebar changes there; inspect Application → Local Storage for only Calendar's namespaced preference. Toggle with storage unavailable, confirm session-only behavior and warning; no delete or overwrite of malformed preference data.
 4. **Responsive:** desktop (1440×900 and 1024×768), mobile (390×844 and 320×568), and landscape. Confirm no horizontal overflow, visible touch nav, readable panels, mobile agenda beneath the preview, hidden desktop sidebar, and no overlap with safe-area insets. Keyboard Tab navigation, visible focus and reduced-motion settings.
 5. **Viewer:** visit http://localhost:8000/calendar/tests/browser/. Expect PASS for valid init. Click Reload frame (invalid init), expect PASS (no ready). Verify embedded safe area, then reopen/reload valid frame. When MySpace is available on same origin, register Calendar in a disposable profile and verify the hub viewer handshake.

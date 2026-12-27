@@ -3,6 +3,8 @@ import {
   validCivilDate,validInstant,validTimeZone,normalizeLocalDateTime,resolveLocalDateTime
 } from './dates.js';
 
+import {occurrenceInfo} from './recurrence.js';
+
 export const DATA_VERSION=1;
 export const RECORD_STORES=Object.freeze(['calendars','events','exceptions']);
 export const SNAPSHOT_LIMITS=Object.freeze({calendars:1000,events:50000,exceptions:50000});
@@ -128,9 +130,9 @@ export function makeException({id=newId(),seriesId,occurrenceKey,kind,override=n
 export function validExceptionLink(exception,series){
   if(!series||series.id!==exception.seriesId||!series.recurrence)return false;
   const timing=series.timing;
-  // Membership in the expanded RRULE is intentionally deferred to CAL-8.
-  return timing.kind==='all-day'?validCivilDate(exception.occurrenceKey)&&exception.occurrenceKey>=timing.startDate:
-    local(exception.occurrenceKey)&&exception.occurrenceKey>=timing.startLocal;
+  if(!(timing.kind==='all-day'?validCivilDate(exception.occurrenceKey)&&exception.occurrenceKey>=timing.startDate:
+    local(exception.occurrenceKey)&&exception.occurrenceKey>=timing.startLocal))return false;
+  try{return !!occurrenceInfo(series,exception.occurrenceKey);}catch{return false;}
 }
 export function recordFromDraft(store,draft,current,revision,now){
   if(!validDraft(store,draft)||!positiveRevision(revision)||!validInstant(now))fail('invalid-record','Invalid record or revision.');

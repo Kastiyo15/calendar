@@ -41,7 +41,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     const node=button(cls,'Edit '+eventDetailLabel(event,date)+(label?' · '+label:''));
     node.title=eventDetailLabel(event,date)+(label?' · '+label:'');
     node.dataset.scheduleEventKey=key;node.dataset.eventId=event.id;color(node,event.color);
-    node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.id,node));
+    node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,node,event.occurrenceKey));
     eventButtons.set(key,node);return node;
   }
   function paint({view,selectedDate,today,zone,events,dataStatus,error,recurringPending,ready,now}){
@@ -102,7 +102,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
         position(n,segment.visualStart,segment.visualEnd);css(n,'--lane',segment.lane);css(n,'--lanes',segment.lanes);
         n.dataset.continuesBefore=String(segment.continuesBefore);n.dataset.continuesAfter=String(segment.continuesAfter);
         n.dataset.compact=String(segment.visualEnd-segment.visualStart<42);n.dataset.tiny=String(segment.visualEnd-segment.visualStart<13);
-        n.append(el('strong','schedule-event-title',segment.event.title),el('span','schedule-event-time',segment.label));col.append(n);
+        n.append(el('strong','schedule-event-title',segment.event.title+(segment.event.isRecurring?' ↻':'')),el('span','schedule-event-time',segment.label));col.append(n);
       }
       const line=el('div','schedule-now');line.setAttribute('aria-hidden','true');line.hidden=true;lines.set(date,line);col.append(line);hours.append(col);
     });
@@ -110,7 +110,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
       const date=days[segment.startColumn].date,n=editButton(segment.event,date,'schedule-all-event',segment.event.id+'|all|'+date);
       css(n,'grid-column',(segment.startColumn+2)+' / span '+(segment.endColumn-segment.startColumn+1));css(n,'grid-row',segment.lane+1);
       n.dataset.continuesBefore=String(segment.continuesBefore);n.dataset.continuesAfter=String(segment.continuesAfter);
-      n.append(el('span','event-dot'),el('strong','schedule-event-title',segment.event.title));allDay.append(n);
+      n.append(el('span','event-dot'),el('strong','schedule-event-title',segment.event.title+(segment.event.isRecurring?' ↻':'')));allDay.append(n);
     }
     // One timed-slot tab stop; arrow navigation exposes all other available slots.
     const preferred=(!changed&&(!selectionChanged||hadFocus)&&slots.get(focusKey)&&!slots.get(focusKey).disabled?slots.get(focusKey):null)??slots.get(slotKey(selectedDate,9*60));
@@ -118,7 +118,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     if(tab){tab.tabIndex=0;focusKey=tab.dataset.slotKey;}
     const top=el('div','schedule-top');top.append(header,allDay);const inner=el('div','schedule-inner');inner.dataset.view=view;inner.append(top,hours);
     scroller.replaceChildren(inner);
-    status.textContent=dataStatus==='loading'?'Loading events…':dataStatus==='error'?(error||'Calendar storage unavailable.'):recurringPending?'Recurring series are not displayed yet.':'';
+    status.textContent=dataStatus==='loading'?'Loading events…':dataStatus==='error'?(error||'Calendar storage unavailable.'):recurringPending?'Some recurring events could not be displayed.':'';
     status.hidden=!status.textContent;tick(now);
     if(changed){scroller.scrollTop=0;scroller.scrollLeft=0;revealSelected();scrollToHour(selectedDate===today?localMinute(instantToLocal(now.toISOString(),zone)):9*60);}
     else{scroller.scrollTop=scrollY;scroller.scrollLeft=scrollX;if(selectionChanged)revealSelected();}

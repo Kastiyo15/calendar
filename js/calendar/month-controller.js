@@ -80,7 +80,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   function eventChip(segment){
     const {event,startColumn,endColumn,lane,continuesBefore,continuesAfter}=segment;
     const chip=el(onEditEvent?'button':'div','month-event');
-    if(onEditEvent){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title);chip.addEventListener('click',()=>onEditEvent(event.id,chip));}
+    if(onEditEvent){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title);chip.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,chip,event.occurrenceKey));}
     else chip.setAttribute('aria-hidden','true');
     chip.title=event.title;
     chip.dataset.continuesBefore=String(continuesBefore);chip.dataset.continuesAfter=String(continuesAfter);
@@ -88,7 +88,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     chip.style.setProperty('--event-lane',String(lane+2));color(chip,event.color);
     const dot=el('span','event-dot');color(dot,event.color);chip.append(dot);
     if(!event.allDay&&!event.multiDay)chip.append(el('span','event-time',event.startTime));
-    chip.append(el('span','event-title',event.title));
+    chip.append(el('span','event-title',event.title));if(event.isRecurring)chip.append(el('span','event-repeat-mark','↻'));
     return chip;
   }
   function paintGrid(root,mini,byDate){
@@ -149,10 +149,10 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     list.replaceChildren(...events.map(event=>{
       const item=el('li','day-event');const dot=el('span','event-dot');color(dot,event.color);dot.setAttribute('aria-hidden','true');
       const content=el('div','day-event-content');content.append(el('strong','day-event-title',event.title),
-        el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName));
+        el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName+(event.isRecurring?' · Repeats':'')));
       if(onEditEvent){
         const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.setAttribute('aria-label','Edit '+event.title);
-        button.append(dot,content,el('span','event-edit-indicator','›'));button.addEventListener('click',()=>onEditEvent(event.id,button));item.append(button);
+        button.append(dot,content,el('span','event-edit-indicator','›'));button.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,button,event.occurrenceKey));item.append(button);
         if(previous===event.id)restore=button;
       }else item.append(dot,content);
       return item;
@@ -183,7 +183,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     try{
       const result=await target.queryDateWindow(gridQuery(viewGrid));
       if(id!==requestId||target!==repository||month!==selection.month||viewZone!==zone)return;
-      const projection=projectEvents(result.events,result.calendars,viewGrid,viewZone);
+      const projection=projectEvents(result.events,result.calendars,viewGrid,viewZone,result.exceptions??[]);
       data={status:'ready',events:projection.events,calendars:result.calendars,recurringPending:projection.recurringPending,error:''};
       paint();
     }catch(e){

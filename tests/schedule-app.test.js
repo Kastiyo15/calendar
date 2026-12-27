@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDOMDouble,monthIds} from './support/dom-double.js';
 import {createIndexedDBDouble} from './support/idb-double.js';
+import {LIST_IDS} from '../js/calendar/list-controller.js';
 import {EDITOR_IDS} from '../js/calendar/editors.js';
 import {openCalendarRepository} from '../js/data/storage.js';
 import {makeCalendar} from '../js/data/model.js';
@@ -12,7 +13,7 @@ const waitFor=async(predicate,message)=>{
 };
 const find=(root,fn)=>fn(root)?root:root.children.map(c=>find(c,fn)).find(Boolean);
 test('app + repository double: saving a scheduled event preserves Day/Week and refreshes block',async()=>{
-  const {doc,win,nodes:n,make}=createDOMDouble([...EDITOR_IDS,...monthIds,'new-event','day-new-event','sidebar-new-calendar','settings-new-calendar','settings-calendar-list','settings-calendar-status','app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status','day-panel']);
+  const {doc,win,nodes:n,make}=createDOMDouble([...EDITOR_IDS,...LIST_IDS,...monthIds,'new-event','day-new-event','sidebar-new-calendar','settings-new-calendar','settings-calendar-list','settings-calendar-status','app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status','day-panel']);
   n.app.dataset={route:'calendar',view:'month'};n['offline-status'].parentElement=make();doc.body=make();
   const views=['month','week','day'].map(view=>Object.assign(make(),{dataset:{viewTarget:view}}));
   doc.querySelectorAll=s=>s==='[data-view-target]'?views:[];

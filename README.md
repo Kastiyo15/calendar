@@ -1,5 +1,5 @@
-# Calendar — CAL-6
-Calendar is a new, standalone MySpace application. This release retains the approved shell and CAL-3 data foundations, and builds on the live Month scheduling view. Navigate months, select dates, view the synchronized mini-calendar and selected-day agenda, and display stored non-recurring events. CAL-5 adds event creation, editing and deletion, category calendars with independent colours, and persisted visibility. CAL-6 adds the functional Week and Day hourly schedules. The app does not seed sample data.
+# Calendar — CAL-7/8
+Calendar is a new, standalone MySpace application. This release retains the approved shell and CAL-3 data foundations, and builds on the live Month scheduling view. Navigate months, select dates, view the synchronized mini-calendar and selected-day agenda, and display stored non-recurring events. CAL-5 adds event creation, editing and deletion, category calendars with independent colours, and persisted visibility. CAL-6 adds the functional Week and Day hourly schedules. CAL-7/8 add the Agenda and Search views, recurrence expansion, annual presets and editing scopes. The app does not seed sample data.
 
 ## Run and deploy
 - Extract this archive, then upload the **contents of the calendar folder** (including hidden .github files) into a new GitHub repository named `calendar`. Do not overwrite MySpace, Dashboard Core or the template.
@@ -22,7 +22,7 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 - `js/preferences.js`: small UI preferences via Core's local store and Web Locks. Sidebar preferences use `myspace.app.calendar.preferences.v1`; visibility uses `myspace.app.calendar.visibility.v1`. Read/coordination errors never overwrite unreadable storage; the sidebar still changes for this tab only and displays a warning.
 - `myspace-app-calendar`: IndexedDB v1, with separate calendars, events, exceptions, metadata and recovery stores. No dummy records are created.
 - `js/data/`: validated data model, civil/date/time-zone helpers and transactional repository. See [DATA_MODEL.md](DATA_MODEL.md) for schema and API details.
-- `css/app.css`: desktop/mobile layouts, motion and Core semantic token overrides. Month, Week, Day and the selected-day agenda display real stored non-recurring events. The dedicated Agenda view and Search remain structural previews.
+- `css/app.css`: desktop/mobile layouts, motion and Core semantic token overrides. Month, Week, Day, Agenda and Search display stored events and expanded recurring occurrences.
 - `tools/build.mjs`, `tools/theme.mjs`, `tools/sw-runtime.js`: build, theme generation and scoped offline shell. Runtime uses the template's complete cache installation and narrow public-asset allowlist. No private data or sibling app requests are cached.
 
 ## Event and calendar management
@@ -31,7 +31,7 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 - All-day event end dates are inclusive in the editor and exclusive in storage. Timed events are entered in their explicit time zone. DST gaps are rejected and ambiguous times require a choice.
 - Deletion and discarding unsaved changes require confirmation. A calendar containing events cannot be deleted; move or delete its events first. Stale edits are rejected, and no changes are committed if validation or storage fails.
 - Visibility is presentation only; hidden records are not removed or modified. When preference storage or coordination fails, changes remain local to the tab. Other tabs refresh after committed changes via a content-free BroadcastChannel signal, with focus refresh as fallback.
-- Recurrence creation, editing and expansion remain deferred to CAL-8. Existing external metadata and reminder fields are preserved when supported non-recurring events are edited.
+- Existing external metadata and reminder fields are preserved by ordinary and series editing; a new split series gets its own identifier and no duplicated external identifier.
 
 ## Week and Day scheduling
 - Switch views without losing the selected date. The toolbar moves by month, week or day; Today and the mini-calendar keep the active view.
@@ -39,10 +39,22 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 - Click an empty half-hour slot to open a prefilled one-hour event (including next-day rollover); click the all-day row for a date-only event. Existing event blocks open the reusable editor. Use arrow keys within the timed-slot grid, and Tab/Enter for event and date controls.
 - All-day spans have their own lanes. Timed events are split at civil midnight and clock transitions; overlapping events share width. Very short events get a minimum visible extent when space permits. Heavy overlaps are capped at three timed lanes in Week and five in Day, with an explicit count linking to the selected-day agenda. All events remain accessible there.
 - A current-time line updates every minute on the current date. Initial view scrolls near current time (today) or 09:00, without resetting the scroll position during ordinary data refresh. DST gap slots are unavailable; a repeated hour uses the existing editor's explicit occurrence choice.
-- Dragging/resizing, recurrence and dedicated Agenda/Search are not included in this batch.
+- Dragging and resizing are deferred to CAL-9.
+
+## Agenda and Search (CAL-7)
+- Agenda uses independently navigable 7-, 30- or 60-day ranges from today, with text, calendar, and event-type filters. Search has explicit From/To inclusive dates (up to 366 days), defaulting to 90 days before today through 275 days after today. All matching occurrences appear once per date-range result, ordered by date and time, and are paginated in batches of 50.
+- Search matches title, location, notes and calendar name, ignoring case and accents. Both lists respect calendar visibility unless Include hidden calendars is selected. Clicking a date opens it in Calendar; clicking an event opens the shared editor. Saves in the lists preserve the active route and refresh results.
+- Long windows are read in bounded, revision-consistent chunks; a changing revision fails explicitly rather than mixing snapshots. Results are capped at 20,000 per range and 5,000 per chunk.
+
+## Recurrence (CAL-8)
+- Daily, weekly (optional weekdays), monthly (day of month, ordinal weekday or last matching weekday) and yearly, custom intervals, never/count/inclusive end date. Birthday, anniversary and annual holiday options prefill a yearly all-day event. These are user-managed fixed-date presets, not a regional holiday catalogue or feed.
+- The first event is retained as the first occurrence. Missing dates (such as 31 February and non-leap-year 29 February) are skipped. Timed occurrences preserve local wall time; nonexistent endpoints are skipped, and future folds use earlier unless the series explicitly chooses later. Each actual emitted occurrence consumes the count.
+- Each instance has a stable series ID plus original civil/local start key. Move/edit just one occurrence, cancel just one occurrence, edit or delete the entire series, or split/edit/delete this and following occurrences. Earlier events and exceptions stay intact. On split the chosen override is replaced by the new series, and any incompatible later exceptions block the split. Series-wide timing/rule changes are deliberately blocked if exceptions exist; details and calendar changes remain supported. Individual exceptions inherit the calendar from their series.
+- Series operations are transaction- and revision-checked. Recurrence computation uses the schema-v1 RRULE fields locally, including existing advanced rule combinations; unsupported external ICS constructs and regional holiday subscriptions remain outside this release. The editor preserves an existing advanced rule unless the user selects a standard replacement.
+- There is no database version upgrade. The bounded recurrence master/exception scan is cached per committed revision because the existing v1 database has no recurrence index. Extremely large recurrence expansions are rejected explicitly, including more than 10,000 historical timed resolutions in a single expansion; no silent truncation. An invalid existing occurrence link is refused rather than dropped.
 
 ## Release workflow
 `npm run build` → `npm run check` → `npm test` → browser checks → commit. Keep pinned Core unchanged. To adopt a successful service-worker update, close all old Calendar tabs/embedded viewers and reopen. Do not clear origin-wide browser data. No backend, external services, auth, cloud sync, sample user data, or widget summaries. CAL-3 includes internal backup preview/restore and recovery primitives; user-facing backup controls are deferred to CAL-11.
 
 ## Next stage
-CAL-7: dedicated Agenda, Search and filters. Recurrence expansion and notification delivery remain deferred. No later batches have been implemented.
+CAL-9: drag-and-drop scheduling and event resizing. CAL-10: reminders and notification preferences. No later batches have been implemented.

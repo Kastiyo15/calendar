@@ -3,7 +3,7 @@
   "id": "calendar",
   "name": "Calendar",
   "description": "Personal calendar and planner",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "entry": "./",
   "icon": "calendar-days",
   "category": "organisation",

@@ -15,7 +15,7 @@ const session='12345678-1234-4234-8234-123456789abc';
 test('public identity, capability flags, PWA scope and generated theme align',async()=>{
   const manifest=JSON.parse(await read('app.json')),pwa=JSON.parse(await read('manifest.webmanifest'));
   assert(validateManifest(manifest));assert.deepEqual(manifest,APP);
-  assert.equal(APP.id,'calendar');assert.equal(APP.version,'0.5.0');
+  assert.equal(APP.id,'calendar');assert.equal(APP.version,'0.7.0');
   assert.deepEqual(APP.capabilities,{embedded:true,viewerProtocol:true,offline:true,localWidgets:false});
   assert.deepEqual(APP.widgets,[]);
   assert.equal(resolveEntry('https://example.test/calendar/',APP,'calendar'),'https://example.test/calendar/');
@@ -122,5 +122,5 @@ test('shell references only local assets, contains all routes and no checklist-s
   assert(!html.includes('Checklist'));
   assert(!/\b(?:src|href)="https?:/.test(html));
   assert(html.includes("script-src 'self'; style-src 'self'"));
-  assert(html.includes('id="event-search" type="search" placeholder="Search events…" disabled'));
+  assert(html.includes('id="event-search" type="search"'));assert(html.includes('id="agenda-results"'));assert(html.includes('id="event-repeat"'));
 });

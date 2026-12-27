@@ -1,5 +1,8 @@
 import { bindDialog } from '../../vendor/dashboard-core-1.0.0/js/ui/dialog.js';
 import {slotDefaults} from './schedule-model.js';
+import {newId} from '../data/model.js';
+import {originalKey,remainingRule} from '../data/recurrence.js';
+import {isAnnualPreset} from './repeat-model.js';
 import { browserTimeZone } from '../data/dates.js';
 import {
   CALENDAR_COLORS,newEventForm,eventToForm,eventDraftFromForm,toggleAllDay,foldChoices,
@@ -7,7 +10,7 @@ import {
 } from './editor-model.js';
 
 export const EDITOR_IDS=[
-  'event-dialog','event-dialog-title','event-close','event-form','event-fields','event-title','event-calendar','event-all-day',
+  'event-dialog','event-dialog-title','event-close','event-form','event-fields','event-scope-field','event-scope','event-scope-note','event-repeat-fields','event-repeat','event-repeat-custom','event-repeat-settings','event-repeat-interval','event-repeat-unit','event-repeat-weekly','event-repeat-days','event-repeat-monthly-field','event-repeat-monthly','event-repeat-end','event-repeat-count-field','event-repeat-count','event-repeat-until-field','event-repeat-until','event-repeat-policy','event-repeat-custom-note','event-title','event-calendar','event-all-day',
   'event-start-date','event-end-date','event-start-time','event-end-time','event-end-label','event-zone-fields','event-zone','event-zones',
   'event-start-fold-field','event-end-fold-field','event-start-fold','event-end-fold','event-location','event-description','event-error',
   'event-confirm','event-confirm-title','event-confirm-message','event-confirm-cancel','event-confirm-accept','event-delete','event-save',
@@ -30,7 +33,10 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
     return {id:active.id,calendarId:value('event-calendar'),title:value('event-title'),description:value('event-description'),
       location:value('event-location'),allDay:$('event-all-day').checked,startDate:value('event-start-date'),endDate:value('event-end-date'),
       startTime:value('event-start-time'),endTime:value('event-end-time'),timeZone:value('event-zone'),
-      startDisambiguation:value('event-start-fold'),endDisambiguation:value('event-end-fold')};
+      startDisambiguation:value('event-start-fold'),endDisambiguation:value('event-end-fold'),
+      repeatFrequency:value('event-repeat'),repeatInterval:value('event-repeat-interval'),
+      repeatDays:repeatDayInputs.filter(x=>x.checked).map(x=>x.value),repeatMonthly:value('event-repeat-monthly'),
+      repeatEnd:value('event-repeat-end'),repeatCount:value('event-repeat-count'),repeatUntil:value('event-repeat-until')};
   }
   function readCalendar(){return {id:active.id,name:value('calendar-name'),color:value('calendar-color'),description:value('calendar-description')};}
   const read=()=>active.kind==='event'?readEvent():readCalendar();
@@ -66,6 +72,44 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
       }
     }
   }
+  const repeatDayInputs=['MO','TU','WE','TH','FR','SA','SU'].map((code,i)=>{
+    const label=el('label');label.className='repeat-day';const input=el('input');input.type='checkbox';input.value=code;
+    const names=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];input.setAttribute('aria-label',names[i]);
+    label.append(input,el('span',names[i]));$('event-repeat-days').append(label);return input;
+  });
+  function syncRepeat(){
+    const occurrence=active?.scope==='occurrence';
+    $('event-repeat-fields').hidden=occurrence;$('event-repeat').disabled=occurrence;
+    const freq=value('event-repeat'),standard=!occurrence&&!['none','custom'].includes(freq);
+    $('event-repeat-settings').hidden=!standard;$('event-repeat-custom-note').hidden=occurrence||freq!=='custom';
+    $('event-repeat-unit').textContent=({daily:'day(s)',weekly:'week(s)',monthly:'month(s)',yearly:'year(s)'})[freq]??'year(s)';
+    $('event-repeat-weekly').hidden=!standard||freq!=='weekly';for(const day of repeatDayInputs)day.disabled=$('event-repeat-weekly').hidden;
+    $('event-repeat-monthly-field').hidden=!standard||freq!=='monthly';$('event-repeat-monthly').disabled=$('event-repeat-monthly-field').hidden;
+    $('event-repeat-interval').disabled=!standard;$('event-repeat-end').disabled=!standard;
+    $('event-repeat-count-field').hidden=!standard||value('event-repeat-end')!=='count';
+    $('event-repeat-until-field').hidden=!standard||value('event-repeat-end')!=='until';
+    $('event-repeat-count').disabled=$('event-repeat-count-field').hidden;$('event-repeat-until').disabled=$('event-repeat-until-field').hidden;
+    $('event-calendar').disabled=occurrence;
+  }
+  function populateRepeat(form){
+    $('event-repeat-custom').hidden=form.repeatFrequency!=='custom';
+    set('event-repeat',form.repeatFrequency??'none');set('event-repeat-interval',form.repeatInterval??'1');set('event-repeat-monthly',form.repeatMonthly??'date');
+    for(const day of repeatDayInputs)day.checked=(form.repeatDays??[]).includes(day.value);
+    set('event-repeat-end',form.repeatEnd??'never');set('event-repeat-count',form.repeatCount??'10');set('event-repeat-until',form.repeatUntil??'');
+    syncRepeat();
+  }
+  function scopeNote(s){
+    $('event-scope-note').textContent=s.scope==='occurrence'?'Changes affect only this occurrence. Its calendar and repeat pattern stay with the series.':
+      s.scope==='following'?'Earlier events stay unchanged. This occurrence starts the new series on its original scheduled date, replacing its own override; later exceptions are kept only if compatible.':
+      'Changes apply to the original series. Existing individual overrides retain their details; date or repeat changes are blocked while exceptions exist.';
+  }
+  function scopeOriginal(context,scope,id){
+    const {series,info,exception}=context;
+    if(scope==='series')return series;
+    const details=exception?.kind==='override'?exception.override:{};
+    if(scope==='following')return {...series,...details,id,external:null,timing:info.timing,recurrence:remainingRule(series,info.key,info)};
+    return {...series,...details,timing:details.timing??info.timing,recurrence:null};
+  }
   const timezoneValues=()=>{
     let zones=[];
     try{zones=Intl.supportedValuesOf?.('timeZone')??[];}catch{}
@@ -82,7 +126,7 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
     $('event-all-day').checked=form.allDay;set('event-start-date',form.startDate);set('event-end-date',form.endDate);
     set('event-start-time',form.startTime);set('event-end-time',form.endTime);
     set('event-zone',form.timeZone);set('event-start-fold',form.startDisambiguation);set('event-end-fold',form.endDisambiguation);
-    active.lastAllDay=form.allDay;syncTiming(true);
+    active.lastAllDay=form.allDay;syncTiming(true);populateRepeat(form);
   }
   const presetButtons=CALENDAR_COLORS.map(preset=>{
     const button=el('button');button.type='button';button.className='color-preset';button.style.setProperty('--event-color',preset.value);
@@ -105,17 +149,29 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
     $(kind+'-dialog-title').textContent=(original?'Edit ':'New ')+kind;
     $(kind+'-delete').hidden=!original;$(kind+'-confirm').hidden=true;status(kind);
     controls();
-    if(kind==='event')populateEvent(form,extras.calendars);
-    else populateCalendar(form,!!extras.continuation);
+    if(kind==='event'){
+      $('event-scope-field').hidden=!extras.context;
+      set('event-scope',extras.scope??'occurrence');
+      // Disable the split choice for the first occurrence (series scope covers it).
+      const options=$('event-scope').options;
+      if(options?.length>=3)options[1].disabled=!!extras.context&&extras.context.info.key===originalKey(extras.context.series);
+      if(extras.context)scopeNote(active);
+      populateEvent(form,extras.calendars);
+    }else populateCalendar(form,!!extras.continuation);
     active.initial=JSON.stringify(read());
     controllers[kind].open(trigger);
   }
-  async function openEvent({id=null,date,calendarId=null,slot=null,trigger=doc.activeElement}={}){
+  async function openEvent({id=null,date,calendarId=null,slot=null,occurrenceKey=null,trigger=doc.activeElement}={}){
     if(active||opening||closedSessions.size)return;
     opening=true;
     try{
       const repo=repository(),{records:calendars}=await repo.listCalendars();
-      const original=id?await repo.get('events',id):null;
+      let original=id?await repo.get('events',id):null,context=null;
+      if(original?.recurrence){
+        context=await repo.getSeriesContext(id,occurrenceKey??originalKey(original));
+        if(context.exception?.kind==='cancel')throw Error('This occurrence has been cancelled. Refresh the calendar.');
+        original=scopeOriginal(context,'occurrence',id);
+      }
       if(getRepository()!==repo)throw Error('Calendar storage changed. Try again.');
       if(id&&!original)throw Error('This event no longer exists. Refresh the calendar.');
       if(!calendars.length&&!id){
@@ -125,7 +181,7 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
       const zone=getZone();
       const form=original?eventToForm(original,zone):{...newEventForm(date,chooseCalendar(calendars,calendarId,getHiddenIds()),zone),...(slot?slotDefaults(date,slot,zone):{})};
       if(!calendars.some(c=>c.id===form.calendarId))throw Error('The event calendar is unavailable.');
-      start('event',form,original,trigger,{calendars});
+      start('event',form,original,trigger,{calendars,context,scope:context?'occurrence':null,splitId:context?newId():null});
     }catch(e){if(active&&!$(active.kind+'-dialog').open)active=null;notify(message(e));}
     finally{opening=false;}
   }
@@ -150,7 +206,10 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
     s.confirmKind=kind;
     $(prefix+'-confirm-title').textContent=kind==='discard'?'Discard changes?':'Delete this '+prefix+'?';
     $(prefix+'-confirm-message').textContent=kind==='discard'?'Your unsaved changes will be lost.':
-      prefix==='calendar'?'This calendar can only be deleted after its events have been moved or deleted.':'This event will be permanently removed from this device.';
+      prefix==='calendar'?'This calendar can only be deleted after its events have been moved or deleted.':
+      s.context?(s.scope==='series'?'Delete the entire recurring series, including all individual exceptions.':
+        s.scope==='following'?'Delete this occurrence and all following occurrences and their exceptions. Earlier events stay unchanged.':
+        'Cancel only this occurrence. The rest of the recurring series remains unchanged.'):'This event will be permanently removed from this device.';
     $(prefix+'-confirm-accept').textContent=kind==='discard'?'Discard changes':'Delete '+prefix;
     $(prefix+'-confirm').hidden=false;controls();$(prefix+'-confirm-title').focus({preventScroll:false});
   }
@@ -172,10 +231,29 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
       const repo=repository();
       const draft=remove?null:kind==='event'?eventDraftFromForm(readEvent(),s.original):calendarDraftFromForm(readCalendar(),s.original);
       s.busy=true;controls();
-      const result=remove?await repo.remove(name,s.original.id,{expectedRevision:s.original.revision}):
-        await repo.save(name,draft,{expectedRevision:s.original?.revision??null});
+      let result,mutationRecord;
+      if(kind==='event'&&s.context){
+        const ctx=s.context,series=ctx.series,key=ctx.info.key;
+        const expectedSeriesRevision=series.revision,expectedDataRevision=ctx.dataRevision;
+        if(s.scope==='occurrence'){
+          const override=remove?null:Object.fromEntries(['title','description','location','timing','reminders'].map(k=>[k,draft[k]]));
+          await repo.saveOccurrence(series.id,key,{override,cancel:remove,expectedSeriesRevision,expectedExceptionRevision:ctx.exception?.revision??null});
+          result=remove?s.original:{...draft,id:series.id};mutationRecord=result;
+        }else if(s.scope==='following'){
+          const change=await repo.changeSeries(series.id,key,{action:remove?'delete-following':'split',draft:remove?null:draft,expectedSeriesRevision,expectedDataRevision});
+          result=change.record??s.original;mutationRecord=result;
+        }else if(remove){
+          await repo.changeSeries(series.id,key,{action:'delete-series',expectedSeriesRevision,expectedDataRevision});result=series;mutationRecord=series;
+        }else{
+          result=await repo.save('events',draft,{expectedRevision:expectedSeriesRevision});mutationRecord=result;
+        }
+      }else{
+        result=remove?await repo.remove(name,s.original.id,{expectedRevision:s.original.revision}):
+          await repo.save(name,draft,{expectedRevision:s.original?.revision??null});
+        mutationRecord=remove?s.original:result;
+      }
       if(active!==s)return;
-      const mutation={kind,action:remove?'delete':s.original?'update':'create',record:remove?s.original:result};
+      const mutation={kind,action:remove?'delete':s.original?'update':'create',record:mutationRecord,preserveDate:!!s.context&&s.scope==='series'};
       s.busy=false;
       close(s,()=>{
         try{Promise.resolve(onMutation(mutation)).catch(()=>notify('Saved on this device, but the view could not refresh.'));}catch{notify('Saved on this device, but the view could not refresh.');}
@@ -210,6 +288,29 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
       if(active.confirmKind==='discard')close(active);else if(active.confirmKind==='delete')void mutate(true);
     });
   }
+  $('event-scope').addEventListener('change',()=>{
+    const s=active;if(s?.kind!=='event'||!s.context||s.busy||s.confirmKind)return;
+    const scope=value('event-scope');
+    if(!['occurrence','following','series'].includes(scope)||scope===s.scope)return;
+    if(scope==='following'&&s.context.info.key===originalKey(s.context.series)){set('event-scope',s.scope);return;}
+    if(JSON.stringify(readEvent())!==s.initial){
+      set('event-scope',s.scope);status('event','Save or discard your changes before switching the editing scope.');return;
+    }
+    s.scope=scope;s.original=scopeOriginal(s.context,scope,scope==='following'?s.splitId:s.context.series.id);s.id=s.original.id;
+    populateEvent(eventToForm(s.original,getZone()),s.calendars);scopeNote(s);status('event');
+    s.initial=JSON.stringify(readEvent());
+  });
+  $('event-repeat').addEventListener('change',()=>{
+    if(active?.kind!=='event'||active.busy||active.confirmKind||active.scope==='occurrence')return;
+    if(isAnnualPreset(value('event-repeat'))){
+      $('event-all-day').checked=true;active.lastAllDay=true;
+      set('event-end-date',value('event-start-date'));set('event-repeat-interval','1');set('event-repeat-end','never');
+      if(!value('event-title'))set('event-title',({birthday:'Birthday',anniversary:'Anniversary',holiday:'Holiday'})[value('event-repeat')]);
+      syncTiming();
+    }
+    syncRepeat();status('event');
+  });
+  $('event-repeat-end').addEventListener('change',()=>{if(active?.kind==='event'){if(value('event-repeat-end')==='until'&&!value('event-repeat-until'))set('event-repeat-until',value('event-start-date'));syncRepeat();}});
   $('event-all-day').addEventListener('change',()=>{
     if(active?.kind!=='event'||active.busy||active.confirmKind)return;
     const next=$('event-all-day').checked;

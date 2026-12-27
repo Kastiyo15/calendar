@@ -3,8 +3,9 @@ import { createBackup,previewBackup } from '../../vendor/dashboard-core-1.0.0/js
 import { bytes,shape } from '../../vendor/dashboard-core-1.0.0/js/platform/contracts.js';
 import {
   DATA_VERSION,RECORD_STORES,SNAPSHOT_LIMITS,MAX_BACKUP_BYTES,DataError,validId,validRevision,
-  validMeta,validDraft,validRecord,recordFromDraft,validSnapshot,validExceptionLink
+  validMeta,validDraft,validRecord,recordFromDraft,validSnapshot,validExceptionLink,eventFields,makeException,newId
 } from './model.js';
+import {occurrenceInfo,originalKey,truncatedRule} from './recurrence.js';
 import { validInstant,validCivilDate,addCivilDays } from './dates.js';
 
 export const DB_NAME='myspace-app-'+APP.id;
@@ -87,7 +88,7 @@ async function validateLinks(tx,name,draft,current,m){
     if(!await readRecord(tx,'calendars',draft.calendarId,m))fail('missing-calendar','Calendar does not exist.');
     if(current&&(!equal(current.timing,draft.timing)||!equal(current.recurrence,draft.recurrence))){
       if(await request(store(tx,'exceptions').index('seriesId').count(draft.id)))
-        fail('series-has-exceptions','Series timing/rule changes with existing exceptions require recurrence editing in CAL-8.');
+        fail('series-has-exceptions','Series dates or repeat rules cannot change while exceptions exist. Edit individual occurrences or split the series instead.');
     }
   }
   if(name==='exceptions'){
@@ -194,6 +195,7 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       fail('unreadable-data','Saved calendars are unreadable or unsupported.');
     return records;
   }
+  let recurrenceCache=null;
   const listCalendars=()=>transaction(db,[META,'calendars'],'readonly',async tx=>{
     const m=await meta(tx);
     return {records:await readCalendarList(tx,m),revision:m.revision};
@@ -211,7 +213,7 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       startInstant>startDate+'T00:00:00.000Z'||endInstant<endDateExclusive+'T00:00:00.000Z')
       fail('invalid-window','Calendar query exceeds the supported date-window bounds.');
     if(!keyRange)fail('storage-unavailable','IndexedDB key ranges are unavailable.');
-    return transaction(db,[META,'calendars','events'],'readonly',async tx=>{
+    return transaction(db,[META,'calendars','events','exceptions'],'readonly',async tx=>{
       const m=await meta(tx),eventStore=store(tx,'events');
       const calendars=await readCalendarList(tx,m);
       const calendarIds=new Set(calendars.map(c=>c.id));
@@ -235,9 +237,26 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
         candidates('startDate','endDateExclusive',startDate,endDateExclusive,'all-day'),
         candidates('startInstant','endInstant',startInstant,endInstant,'timed')
       ]);
-      const events=[...allDay,...timed];
-      if(events.length>5000)fail('window-limit','Too many events in this window to display safely.');
-      return {revision:m.revision,calendars,events};
+      // Schema v1 has no recurrence index. Cache a bounded master/exception scan
+      // per committed revision; retain indexed overlap queries for ordinary events.
+      if(recurrenceCache?.revision!==m.revision){
+        const [records,exceptions]=await Promise.all([
+          request(eventStore.getAll(undefined,SNAPSHOT_LIMITS.events+1)),
+          request(store(tx,'exceptions').getAll(undefined,SNAPSHOT_LIMITS.exceptions+1))
+        ]);
+        if(records.length>SNAPSHOT_LIMITS.events||exceptions.length>SNAPSHOT_LIMITS.exceptions)
+          fail('window-limit','Too many stored series or exceptions to safely display.');
+        if(records.some(e=>!validRecord('events',e)||e.revision>m.revision||!calendarIds.has(e.calendarId))||
+          exceptions.some(e=>!validRecord('exceptions',e)||e.revision>m.revision))
+          fail('unreadable-data','Stored recurring events or exceptions are unreadable.');
+        const masters=records.filter(e=>e.recurrence),byId=new Map(masters.map(e=>[e.id,e]));
+        if(exceptions.some(e=>!validExceptionLink(e,byId.get(e.seriesId))))fail('unreadable-data','A recurrence exception has an invalid original occurrence.');
+        recurrenceCache={revision:m.revision,masters,exceptions};
+      }
+      const events=[...allDay,...timed].filter(e=>!e.recurrence);
+      const masters=recurrenceCache.masters;
+      if(events.length>5000||masters.length>5000)fail('window-limit','Too many events or recurring series to display safely.');
+      return {revision:m.revision,calendars,events:[...events,...structuredClone(masters)],exceptions:structuredClone(recurrenceCache.exceptions)};
     });
   }
   async function save(name,draft,{expectedRevision=null}={}){
@@ -270,6 +289,78 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       await request(store(tx,name).delete(id));
       await request(store(tx,META).put({...m,revision}));
       return revision;
+    });
+  }
+  const seriesDraft=record=>Object.fromEntries(eventFields.map(key=>[key,record[key]]));
+  async function seriesState(tx,id,key,m){
+    const series=await readRecord(tx,'events',id,m);
+    if(!series?.recurrence)fail('missing-series','Recurring series no longer exists.');
+    const info=key===null?null:occurrenceInfo(series,key);
+    if(key!==null&&!info)fail('missing-occurrence','This occurrence no longer exists. Refresh the calendar.');
+    const exceptions=await request(store(tx,'exceptions').index('seriesId').getAll(id,SNAPSHOT_LIMITS.exceptions+1));
+    if(exceptions.length>SNAPSHOT_LIMITS.exceptions||exceptions.some(x=>!validRecord('exceptions',x)||x.revision>m.revision||!validExceptionLink(x,series)))
+      fail('unreadable-data','Series exceptions are unreadable.');
+    return {series,info,exceptions,exception:exceptions.find(x=>x.occurrenceKey===key)??null};
+  }
+  async function getSeriesContext(id,key){
+    assertId(id);
+    return transaction(db,[META,'events','exceptions'],'readonly',async tx=>{
+      const m=await meta(tx);
+      return {...await seriesState(tx,id,key,m),dataRevision:m.revision};
+    });
+  }
+  async function saveOccurrence(id,key,{override=null,cancel=false,expectedSeriesRevision,expectedExceptionRevision=null}={}){
+    assertId(id);
+    if(!cancel&&!override)fail('invalid-record','An occurrence override is required.');
+    if(cancel&&override)fail('invalid-record','A cancelled occurrence cannot have an override.');
+    const input=structuredClone(override);
+    return transaction(db,[META,...RECORD_STORES],'readwrite',async tx=>{
+      const m=await meta(tx),{series,exception}=await seriesState(tx,id,key,m);
+      checkExpected(series,expectedSeriesRevision);checkExpected(exception,expectedExceptionRevision);
+      const draft=makeException({id:exception?.id??newId(),seriesId:id,occurrenceKey:key,kind:cancel?'cancel':'override',override:cancel?null:input});
+      const revision=nextRevision(m),record=recordFromDraft('exceptions',draft,exception,revision,clock().toISOString());
+      await request(store(tx,'exceptions').put(record));await request(store(tx,META).put({...m,revision}));
+      return record;
+    });
+  }
+  // Series-wide deletion/splitting is atomic and revision-bound, including
+  // exceptions. Never silently detach a moved or cancelled future occurrence.
+  async function changeSeries(id,key,{action,draft=null,expectedSeriesRevision,expectedDataRevision}={}){
+    assertId(id);
+    if(!['delete-series','delete-following','split'].includes(action))fail('invalid-operation','Unknown recurring event operation.');
+    let input=draft===null?null:structuredClone(draft);
+    if(action==='split'&&(!input||!validDraft('events',input)||input.id===id))
+      fail('invalid-record','A new valid recurring series is required.');
+    return transaction(db,[META,...RECORD_STORES],'readwrite',async tx=>{
+      const m=await meta(tx);
+      if(m.revision!==expectedDataRevision)fail('conflict','Calendar changed in another tab. Reopen the editor to review series changes.');
+      const {series,info,exceptions}=await seriesState(tx,id,key,m);
+      checkExpected(series,expectedSeriesRevision);
+      const first=key===originalKey(series),revision=nextRevision(m),now=clock().toISOString();
+      if(action==='delete-series'||action==='delete-following'&&first){
+        for(const x of exceptions)await request(store(tx,'exceptions').delete(x.id));
+        await request(store(tx,'events').delete(id));
+        await request(store(tx,META).put({...m,revision}));return {revision,record:null};
+      }
+      if(first||!key)fail('invalid-operation','Choose a later occurrence to split the series.');
+      const prefix=recordFromDraft('events',{...seriesDraft(series),recurrence:truncatedRule(series,key,info)},series,revision,now);
+      const future=exceptions.filter(x=>x.occurrenceKey>=key);
+      let record=null;
+      if(action==='split'){
+        if(await readRecord(tx,'events',input.id,m))fail('conflict','New series ID is already in use.');
+        if(!await readRecord(tx,'calendars',input.calendarId,m))fail('missing-calendar','Calendar does not exist.');
+        if(future.some(x=>x.occurrenceKey!==key&&!validExceptionLink({...x,seriesId:input.id},input)))
+          fail('series-has-exceptions','Some future exceptions no longer match the new schedule. Keep the repeat pattern or edit those occurrences individually.');
+        record=recordFromDraft('events',input,null,revision,now);
+        await request(store(tx,'events').put(record));
+        for(const x of future){
+          if(x.occurrenceKey===key){await request(store(tx,'exceptions').delete(x.id));continue;}
+          const next=recordFromDraft('exceptions',{id:x.id,seriesId:input.id,occurrenceKey:x.occurrenceKey,kind:x.kind,override:x.override},x,revision,now);
+          await request(store(tx,'exceptions').put(next));
+        }
+      }else for(const x of future)await request(store(tx,'exceptions').delete(x.id));
+      await request(store(tx,'events').put(prefix));await request(store(tx,META).put({...m,revision}));
+      return {revision,record};
     });
   }
   const snapshot=()=>transaction(db,[META,...RECORD_STORES],'readonly',async tx=>{
@@ -326,7 +417,7 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       return revision;
     });
   }
-  return Object.freeze({readRevision,get,page,listCalendars,queryDateWindow,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
+  return Object.freeze({readRevision,get,page,listCalendars,queryDateWindow,getSeriesContext,saveOccurrence,changeSeries,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
 }
 export async function openCalendarRepository(options={}){
   const db=await openDatabase(options);

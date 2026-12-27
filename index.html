@@ -93,25 +93,41 @@
               <div class="day-header"><div><h3 id="day-heading" tabindex="-1">Today</h3><p id="today-date" class="muted"></p></div><div class="day-heading-actions"><span id="day-count" class="day-count" hidden></span><button class="ms-button mini-arrow" id="day-new-event" type="button" aria-label="Add event on selected day" title="Add event on selected day" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div></div>
               <div id="day-status" class="day-empty" role="status">Loading events…</div>
               <ul id="day-events" class="day-events" aria-label="Events on selected day"></ul>
-              <p id="recurrence-note" class="panel-note" hidden>Recurring series are not displayed until recurrence scheduling is implemented.</p>
+              <p id="recurrence-note" class="panel-note" hidden>Some recurring events could not be displayed.</p>
             </aside>
           </div>
         </section>
-        <section id="agenda-page" class="page" aria-label="Agenda" hidden>
-          <div class="section-heading"><h2>Upcoming</h2><span id="agenda-date" class="muted"></span></div>
-          <div class="content-surface empty-state"><div class="empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-agenda"/></svg></div><h3>Agenda view</h3><p>Your upcoming events will be listed here in CAL-7.</p><button class="ms-button" type="button" data-route-target="calendar">Back to calendar</button></div>
+        <section id="agenda-page" class="page list-page" aria-label="Agenda" hidden>
+          <div class="list-toolbar"><h2 id="agenda-date"></h2><div class="date-buttons" aria-label="Agenda date range"><button class="ms-button icon-button" id="agenda-prev" type="button" aria-label="Previous date range"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button><button class="ms-button" id="agenda-today" type="button">Today</button><button class="ms-button icon-button" id="agenda-next" type="button" aria-label="Next date range"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button></div></div>
+          <div class="list-controls">
+            <label class="list-field list-query"><span>Find in agenda</span><input class="ms-input" id="agenda-query" type="search" placeholder="Title, location or notes"></label>
+            <label class="list-field"><span>Range</span><select class="ms-input" id="agenda-range"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="60">60 days</option></select></label>
+            <label class="list-field"><span>Calendar</span><select class="ms-input" id="agenda-calendar"><option value="">All calendars</option></select></label>
+            <label class="list-field"><span>Event type</span><select class="ms-input" id="agenda-type"><option value="all">All events</option><option value="timed">Timed</option><option value="all-day">All day</option><option value="recurring">Recurring</option></select></label>
+            <div class="list-filter-footer"><label><input id="agenda-include-hidden" type="checkbox"> Include hidden calendars</label><button class="ms-button" id="agenda-reset" type="button">Reset</button></div>
+          </div>
+          <div class="list-result-heading"><p id="agenda-status" role="status" class="muted">Loading events…</p><button class="ms-button" id="agenda-refresh" type="button">Refresh</button></div>
+          <div id="agenda-results" class="event-list-results"></div><button id="agenda-more" class="ms-button list-more" type="button" hidden>Load more</button>
         </section>
-        <section id="search-page" class="page" aria-label="Search" hidden>
-          <div class="section-heading"><h2>Find events</h2></div>
-          <div class="search-field"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><label class="sr-only" for="event-search">Search events</label><input class="ms-input" id="event-search" type="search" placeholder="Search events…" disabled></div>
-          <div class="content-surface empty-state"><div class="empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></div><h3>Event search</h3><p>Search and filters will be introduced in CAL-7.</p></div>
+        <section id="search-page" class="page list-page" aria-label="Search" hidden>
+          <div class="list-toolbar"><h2>Find events</h2></div>
+          <div class="list-controls">
+            <label class="list-field list-query"><span>Search</span><input class="ms-input" id="event-search" type="search" placeholder="Title, location or notes"></label>
+            <label class="list-field"><span>From</span><input class="ms-input" id="search-from" type="date"></label>
+            <label class="list-field"><span>To (inclusive)</span><input class="ms-input" id="search-to" type="date"></label>
+            <label class="list-field"><span>Calendar</span><select class="ms-input" id="search-calendar"><option value="">All calendars</option></select></label>
+            <label class="list-field"><span>Event type</span><select class="ms-input" id="search-type"><option value="all">All events</option><option value="timed">Timed</option><option value="all-day">All day</option><option value="recurring">Recurring</option></select></label>
+            <div class="list-filter-footer"><label><input id="search-include-hidden" type="checkbox"> Include hidden calendars</label><button class="ms-button" id="search-reset" type="button">Reset</button></div>
+          </div>
+          <div class="list-result-heading"><p id="search-status" role="status" class="muted">Loading events…</p><button class="ms-button" id="search-refresh" type="button">Refresh</button></div>
+          <div id="search-results" class="event-list-results"></div><button id="search-more" class="ms-button list-more" type="button" hidden>Load more</button>
         </section>
         <section id="settings-page" class="page settings-page" aria-label="Settings" hidden>
           <div class="section-heading"><h2>Preferences</h2></div>
           <section class="settings-section"><h3>Appearance</h3><div class="setting-row"><div><strong id="theme-name">Slate &amp; Ember</strong><p class="muted">Current theme</p></div><div class="swatches" aria-label="Theme palette"><span class="swatch bg"></span><span class="swatch surface"></span><span class="swatch accent"></span><span class="swatch secondary"></span><span class="swatch text"></span><span class="swatch muted-swatch"></span></div></div><div class="setting-row"><div><strong>Desktop sidebar</strong><p class="muted">Collapse to a compact navigation rail.</p></div><button id="sidebar-setting" class="ms-button" type="button" aria-pressed="false">Collapse</button></div><p class="muted setting-status" id="preferences-status" role="status"></p></section>
           <section class="settings-section" id="calendar-settings"><div class="settings-section-heading"><h3>Calendars</h3><button class="ms-button" id="settings-new-calendar" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New calendar</button></div><ul id="settings-calendar-list" class="settings-calendar-list"></ul><p id="settings-calendar-status" class="muted" role="status">Opening local calendars…</p></section>
           <section class="settings-section"><h3>General</h3><div class="setting-row"><div><strong>Region</strong><p class="muted">Calendar display conventions.</p></div><span class="muted">United Kingdom</span></div><div class="setting-row"><span>Week starts</span><span class="muted">Monday</span></div><div class="setting-row"><span>Time format</span><span class="muted">24-hour</span></div></section>
-          <section class="settings-section"><h3>About</h3><div class="setting-row"><span id="version"></span><span id="offline-setting" class="muted"></span></div><div class="setting-row"><span>Calendar storage</span><span id="storage-status" class="muted" role="status">Opening local storage…</span></div><p class="muted">Calendar data and interface preferences stay on this device. Events and calendars can be managed locally. Recurrence, reminders, backup controls and integrations are scheduled for later batches.</p></section>
+          <section class="settings-section"><h3>About</h3><div class="setting-row"><span id="version"></span><span id="offline-setting" class="muted"></span></div><div class="setting-row"><span>Calendar storage</span><span id="storage-status" class="muted" role="status">Opening local storage…</span></div><p class="muted">Calendar data and interface preferences stay on this device. Events and calendars can be managed locally. Recurring events are supported locally. Reminders, backup controls and integrations are scheduled for later batches.</p></section>
         </section>
       </div>
     </main>
@@ -130,6 +146,7 @@
     <form class="editor-form" id="event-form">
       <div class="ms-dialog-body editor-body">
         <fieldset class="editor-fields" id="event-fields">
+          <div id="event-scope-field" hidden><label class="editor-field"><span>Edit recurring event</span><select id="event-scope" class="ms-input"><option value="occurrence">This event only</option><option value="following">This and following events</option><option value="series">Entire series</option></select></label><p id="event-scope-note" class="editor-hint"></p></div>
           <label class="editor-field"><span>Title</span><input class="ms-input" id="event-title" type="text" maxlength="240" required placeholder="Event title"></label>
           <label class="editor-field"><span>Calendar</span><select class="ms-input" id="event-calendar" required></select></label>
           <label class="editor-toggle"><span>All-day event</span><input type="checkbox" id="event-all-day"></label>
@@ -142,6 +159,19 @@
             <p class="editor-hint">Times are entered in this zone. The calendar grid uses your device time zone.</p>
             <label class="editor-field fold-field" id="event-start-fold-field" hidden><span>Start time occurs twice</span><select class="ms-input" id="event-start-fold"><option value="reject">Choose occurrence</option><option value="earlier">First occurrence</option><option value="later">Second occurrence</option></select></label>
             <label class="editor-field fold-field" id="event-end-fold-field" hidden><span>End time occurs twice</span><select class="ms-input" id="event-end-fold"><option value="reject">Choose occurrence</option><option value="earlier">First occurrence</option><option value="later">Second occurrence</option></select></label>
+          </div>
+          <div id="event-repeat-fields" class="repeat-fields">
+            <label class="editor-field"><span>Repeat</span><select class="ms-input" id="event-repeat"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="birthday">Birthday · yearly all day</option><option value="anniversary">Anniversary · yearly all day</option><option value="holiday">Annual holiday · yearly all day</option><option value="custom" id="event-repeat-custom" hidden>Existing custom rule</option></select></label>
+            <div class="repeat-settings" id="event-repeat-settings" hidden>
+              <label class="editor-field"><span>Every</span><div class="repeat-interval-row"><input id="event-repeat-interval" class="ms-input" type="number" min="1" max="366" step="1" value="1"><span id="event-repeat-unit" class="muted"></span></div></label>
+              <div id="event-repeat-weekly" hidden><span class="editor-field-label">On these days (optional)</span><div id="event-repeat-days" class="repeat-days"></div><p class="editor-hint">Leave all unselected to repeat on the start weekday.</p></div>
+              <label class="editor-field" id="event-repeat-monthly-field" hidden><span>Monthly pattern</span><select class="ms-input" id="event-repeat-monthly"><option value="date">Same day of month</option><option value="weekday">Same ordinal weekday</option><option value="last-weekday">Last matching weekday</option></select></label>
+              <label class="editor-field"><span>Ends</span><select id="event-repeat-end" class="ms-input"><option value="never">Never</option><option value="count">After a number of events</option><option value="until">On a date</option></select></label>
+              <label id="event-repeat-count-field" class="editor-field" hidden><span>Occurrences (including first)</span><input type="number" id="event-repeat-count" class="ms-input" min="1" max="100000" value="10"></label>
+              <label id="event-repeat-until-field" class="editor-field" hidden><span>Last repeat date (inclusive)</span><input type="date" id="event-repeat-until" class="ms-input"></label>
+              <p id="event-repeat-policy" class="editor-hint">Repeats keep the event’s local time. Missing dates and clock times are skipped. Future repeated clock times use the earlier occurrence unless the later one was chosen.</p>
+            </div>
+            <p id="event-repeat-custom-note" class="editor-hint" hidden>The existing advanced repeat rule is preserved. Choose a standard repeat to replace it.</p>
           </div>
           <label class="editor-field"><span>Location <span class="muted optional-label">Optional</span></span><input class="ms-input" id="event-location" type="text" maxlength="2000" placeholder="Location"></label>
           <label class="editor-field"><span>Description <span class="muted optional-label">Optional</span></span><textarea class="ms-input" id="event-description" rows="4" maxlength="20000" placeholder="Notes about this event"></textarea></label>

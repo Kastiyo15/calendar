@@ -91,10 +91,10 @@ test('week packing spans and clips multi-day events; hides overflow only on occu
   assert.equal(next.segments.find(s=>s.event.id==='span').endColumn,1);
   assert(next.segments.find(s=>s.event.id==='span').continuesBefore);
 });
-test('recurring masters are explicitly excluded until CAL-8 and missing calendars are rejected',()=>{
+test('recurring masters project stable weekly occurrences and missing calendars are rejected',()=>{
   const grid=monthGrid('2026-12-01'),series=event('series',allDayTiming('2026-12-01','2026-12-02'),{recurrence:recurrenceRule({frequency:'weekly'})});
   const projection=projectEvents([series],[calendar],grid,'UTC');
-  assert.deepEqual(projection.events,[]);assert(projection.recurringPending);
+  assert.deepEqual(projection.events.map(e=>e.occurrenceKey),['2026-12-01','2026-12-08','2026-12-15','2026-12-22','2026-12-29']);assert(!projection.recurringPending);
   assert.throws(()=>projectEvents([series],[],grid,'UTC'),/missing/);
 });
 test('fold-spanning timed event labels the clock change, not a zero-length event',()=>{

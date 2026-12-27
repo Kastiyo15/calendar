@@ -1,5 +1,5 @@
 import { createMonthController } from '../../js/calendar/month-controller.js';
-import { allDayTiming,timedTiming,makeCalendar,makeEvent } from '../../js/data/model.js';
+import { allDayTiming,timedTiming,makeCalendar,makeEvent,recurrenceRule } from '../../js/data/model.js';
 // Test-only fixture, never opens or writes IndexedDB. Fixed date allows repeatable
 // screenshot/viewport comparisons. No personal data or real calendar is used.
 const work=makeCalendar({name:'Work',color:'#7AA9EF'});
@@ -8,6 +8,7 @@ const travel=makeCalendar({name:'Travel',color:'#81C9B1'});
 const all=(calendar,title,start,end)=>makeEvent({calendarId:calendar.id,title,timing:allDayTiming(start,end)});
 const timed=(calendar,title,start,end,timeZone='Europe/London')=>makeEvent({calendarId:calendar.id,title,timing:timedTiming({timeZone,startLocal:start,endLocal:end})});
 const events=[
+  makeEvent({calendarId:work.id,title:'Weekly planning',timing:timedTiming({timeZone:'Europe/London',startLocal:'2026-10-06T10:00',endLocal:'2026-10-06T10:45'}),recurrence:recurrenceRule({frequency:'weekly'})}),
   all(travel,'Trip across the weekend','2026-12-04','2026-12-09'),
   all(work,'Project delivery','2026-12-14','2026-12-18'),
   all(personal,'Annual leave','2026-12-23','2027-01-04'),

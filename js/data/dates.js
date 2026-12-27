@@ -83,7 +83,7 @@ export function validInstant(value){try{parseInstant(value);return true;}catch{r
 
 // Use the host's bundled IANA database (Intl), not fixed offsets or network services.
 // Cache formatters and day-level offset candidates; keep the cache bounded.
-const formatters=new Map(),offsetCache=new Map();
+const formatters=new Map(),offsetCache=new Map(),sampledOffsets=new Map();
 function cachePut(cache,key,value,limit){
   if(cache.size>=limit)cache.delete(cache.keys().next().value);
   cache.set(key,value);return value;
@@ -126,8 +126,10 @@ function dayOffsets(local,zone){
   // The round-trip below, never the sampled offset alone, establishes validity.
   for(let h=-48;h<=72;h++){
     const instant=naive+h*3600000;
-    const parts=zoneParts(instant,zone);
-    offsets.add(utcFromParts(parts)-instant);
+    const sampleKey=zone+'|'+instant;
+    let offset=sampledOffsets.get(sampleKey);
+    if(offset===undefined){const parts=zoneParts(instant,zone);offset=cachePut(sampledOffsets,sampleKey,utcFromParts(parts)-instant,4096);}
+    offsets.add(offset);
   }
   return cachePut(offsetCache,key,[...offsets],128);
 }
