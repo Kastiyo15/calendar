@@ -5,7 +5,7 @@ const PAGE_SIZE=50;
 const safeAdd=(date,n)=>{try{const d=addCivilDays(date,n);return d<'0002-01-01'?'0002-01-01':d>'9998-12-31'?'9998-12-31':d;}catch{return n<0?'0002-01-01':'9998-12-31';}};
 export const LIST_IDS=['agenda-date','agenda-prev','agenda-next','agenda-today','agenda-range','agenda-query','agenda-calendar','agenda-type','agenda-include-hidden','agenda-reset','agenda-status','agenda-results','agenda-more','agenda-refresh',
   'event-search','search-from','search-to','search-calendar','search-type','search-include-hidden','search-reset','search-status','search-results','search-more','search-refresh'];
-export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[],getZone=browserTimeZone,clock=()=>new Date(),onEdit,onShowDate}={}){
+export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[],getZone=browserTimeZone,clock=()=>new Date(),onEdit,onViewPayment,onShowDate}={}){
   const $=id=>doc.getElementById(id);
   const el=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const today=()=>todayInZone(getZone(),clock());
@@ -48,7 +48,7 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
         const date=groupDate;dateButton.addEventListener('click',()=>onShowDate?.(date));
         group.append(dateButton);list=el('ul','event-list-rows');group.append(list);sections.push(group);
       }
-      const item=el('li','event-list-item'),button=el(event.readOnly?'div':'button','event-list-row');if(event.readOnly)button.dataset.readOnly='true';else{button.type='button';button.dataset.listEvent=event.id;}
+      const item=el('li','event-list-item'),button=el(event.readOnly&&!onViewPayment?'div':'button','event-list-row');if(event.readOnly)button.dataset.readOnly='true';if(!event.readOnly||onViewPayment){button.type='button';button.dataset.listEvent=event.id;}
       const when=el('span','event-list-time',listTimeLabel(event));
       const content=el('span','event-list-content');content.append(el('strong','event-list-title',event.title));
       const meta=el('span','event-list-meta',event.calendarName+(event.readOnly?' · Read-only':event.isRecurring?' · Repeats':'')+(event.location?' · '+event.location:''));
@@ -56,7 +56,7 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
       if(kind==='search'&&event.description)content.append(el('span','event-list-description',event.description));
       const dot=el('span','event-dot');dot.style.setProperty('--event-color',event.color);dot.setAttribute('aria-hidden','true');
       const arrow=el('span','event-list-arrow','›');arrow.setAttribute('aria-hidden','true');
-      button.append(when,dot,content);if(!event.readOnly){button.append(arrow);button.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,button,event.occurrenceKey));}
+      button.append(when,dot,content);if(!event.readOnly){button.append(arrow);button.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,button,event.occurrenceKey));}else if(onViewPayment){button.append(arrow);button.setAttribute('aria-label','View '+event.title+' · '+event.calendarName+' · Read-only');button.addEventListener('click',()=>onViewPayment(event,button));}
       if(previous?.listEvent===event.id)restore=button;
       item.append(button);list.append(item);
     }

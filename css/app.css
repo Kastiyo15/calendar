@@ -600,3 +600,22 @@ body[data-calendar-dragging="true"],body[data-calendar-dragging="true"] *{cursor
 .event-list-row[data-read-only="true"]{cursor:default}
 .event-list-row[data-read-only="true"]:hover{background:transparent}
 .day-event[data-read-only="true"]{padding-inline:3px}
+
+/* Payment-day details and source colour controls */
+:is(.month-event,.schedule-all-event,.schedule-event)[data-read-only="true"]:is(button){cursor:pointer;pointer-events:auto}
+button.event-list-row[data-read-only="true"]{cursor:pointer}
+@media(hover:hover){button.event-list-row[data-read-only="true"]:hover{background:var(--cal-hover)}}
+.feed-colour-row{align-items:flex-start;flex-wrap:wrap;gap:12px}
+.feed-colour-controls{display:flex;flex-direction:column;gap:9px;min-width:0}
+.feed-colour-controls .color-picker-row{flex-wrap:wrap}
+.payment-body{display:flex;flex-direction:column;gap:14px}
+.payment-date{font-size:13px}
+.payment-total{font-size:22px;font-weight:650;letter-spacing:-.025em;margin:0}
+.payment-items{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.payment-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 12px;border:1px solid var(--cal-border);border-radius:9px;background:var(--cal-surface)}
+.payment-item-body{display:grid;gap:4px;min-width:0}
+.payment-name{overflow-wrap:anywhere}
+.payment-meta,.payment-note{font-size:12px}
+.payment-amount{flex:none;font-variant-numeric:tabular-nums}
+.payment-note{margin-top:8px}
+#payment-status:empty,.payment-items:empty{display:none}

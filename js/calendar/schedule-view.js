@@ -4,7 +4,7 @@ import {displayDates} from './drag-model.js';
 import {eventDetailLabel} from './month-model.js';
 import {scheduleDays,dayClock,validSlot,timedSegments,layoutTimed,layoutAllDay,minuteLabel,localMinute,supportedDate,HOUR_HEIGHT,SLOT_MINUTES} from './schedule-model.js';
 
-export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,onEdit,drag=null}){
+export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,onEdit,onViewPayment,drag=null}){
   const el=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const color=(node,c)=>{if(typeof c==='string'&&/^#[\da-f]{6}$/i.test(c))node.style.setProperty('--event-color',c);};
   const css=(node,k,v)=>node.style.setProperty(k,String(v));
@@ -40,11 +40,11 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     if(onCreate&&!trigger.disabled)onCreate(date,slot,trigger);
   }
   function editButton(event,date,cls,key,label){
-    const node=event.readOnly?el('div',cls):button(cls,'Edit '+eventDetailLabel(event,date)+(label?' · '+label:''));
-    if(event.readOnly){node.dataset.readOnly='true';node.setAttribute('aria-label',eventDetailLabel(event,date)+' · Read-only');}
+    const node=event.readOnly&&!onViewPayment?el('div',cls):button(cls,(event.readOnly?'View ':'Edit ')+eventDetailLabel(event,date)+(label?' · '+label:''));
+    if(event.readOnly){node.dataset.readOnly='true';node.setAttribute('aria-label','View '+eventDetailLabel(event,date)+' · Read-only');}
     node.title=eventDetailLabel(event,date)+(label?' · '+label:'');
     node.dataset.scheduleEventKey=key;node.dataset.eventId=event.id;color(node,event.color);
-    if(!event.readOnly){node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,node,event.occurrenceKey));eventButtons.set(key,node);}return node;
+    if(!event.readOnly){node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,node,event.occurrenceKey));eventButtons.set(key,node);}else if(onViewPayment){node.addEventListener('click',()=>onViewPayment(event,node));eventButtons.set(key,node);}return node;
   }
   const geometry={scroll:scroller,hit(x,y,surface){
     if(root.hidden||!state||typeof scroller.getBoundingClientRect!=='function')return null;

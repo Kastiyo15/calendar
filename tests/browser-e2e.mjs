@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {FEED_KEY,FEED_DETAIL_KEY,makeEventFeed,makePaymentDetails} from '../js/calendar/event-feed-contract.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{
@@ -137,6 +138,26 @@ try{
   await page.locator('#backup-preview').click();await page.locator('#data-confirm').click();await text(page,'#data-status',/Calendar data restored/);
   await page.locator('#widget-sharing').uncheck();await until(async()=>!(await stored(page,snapshotKey)),'widget revoked');
   await page.locator('#recovery-sharing').uncheck();await until(async()=>!(await stored(page,recoveryKey)),'recovery revoked');
+  // Synthetic CAL-16 producer payload: real native click, colour and revocation.
+  const feed=makeEventFeed([today],today,Date.now());
+  const detail=makePaymentDetails(feed,'GBP',[{date:today,name:'Synthetic release payment',pence:1250,kind:'expense',frequency:'monthly'},{date:today,name:'Synthetic subscription',pence:500,kind:'subscription',frequency:'weekly'}]);
+  await page.evaluate(([k,v,dk,dv])=>{localStorage.setItem(k,JSON.stringify(v));localStorage.setItem(dk,JSON.stringify(dv));},[FEED_KEY,feed,FEED_DETAIL_KEY,detail]);
+  await page.locator('#feed-money-map').check();
+  await page.locator('#feed-money-map-presets button[aria-label="Rose"]').click();
+  await text(page,'#feed-money-map-color-value',/^#E89AA5$/);
+  await route(page,'calendar');await page.locator('[data-view-target="month"]').click();await page.locator('#today-button').click();
+  const paymentChip=page.locator('.month-event[data-read-only="true"]:visible').first();
+  await paymentChip.waitFor();assert.equal(await paymentChip.evaluate(n=>getComputedStyle(n).getPropertyValue('--event-color').trim()),'#E89AA5');
+  await paymentChip.click();await page.locator('#payment-dialog[open]').waitFor();assert.equal(await page.locator('#event-dialog').isVisible(),false);
+  await text(page,'#payment-total',/£17.50 scheduled total/);assert.equal(await page.locator('#payment-items li').count(),2);
+  await page.evaluate(k=>{localStorage.removeItem(k);window.dispatchEvent(new StorageEvent('storage',{key:k}));},FEED_DETAIL_KEY);
+  await text(page,'#payment-status',/Share payment names and amounts/);assert.equal(await page.locator('#payment-items li').count(),0);
+  await page.locator('#payment-close').click();await closed(page,'payment');
+  await page.setViewportSize({width:390,height:780});await eventRow(page,'Payment due').click();await page.locator('#payment-dialog[open]').waitFor();
+  await page.locator('#payment-close').click();await closed(page,'payment');
+  await page.setViewportSize({width:1440,height:900});await route(page,'settings');await page.locator('#feed-money-map').uncheck();
+  await until(async()=>!(await page.evaluate(()=>localStorage.getItem('myspace.app.calendar.feed.money-map.v1'))),'consumer opt-out');
+  await page.evaluate(k=>localStorage.removeItem(k),FEED_KEY);
   // Mobile navigation, controls and layout, then offline shell + real data reopen.
   await page.emulateMedia({reducedMotion:'reduce'});
   for(const width of [390,320]){

@@ -14,7 +14,8 @@ import {createBackupControls} from './calendar/backup-controller.js';
 import {createIntegrations,bindIntegrations} from './calendar/integrations.js';
 import {createEventLists} from './calendar/list-controller.js';
 import { createVisibilityStore } from './calendar/visibility.js';
-import {bindFeeds} from './calendar/event-feeds.js';
+import {bindFeeds,createFeedConsumer} from './calendar/event-feeds.js';
+import {createPaymentDetails} from './calendar/payment-details.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -54,7 +55,7 @@ const visibility=createVisibilityStore();
 let visibilityQueue=Promise.resolve();
 const visibilityOverrides=new Map();
 calendarDrag=createDragController({doc:document,win:window,preview:$('calendar-drag-preview'),announce:$('calendar-drag-announcement'),
-  canStart:()=>app.dataset.route==='calendar'&&!!calendarRepository&&!editors.isOpen,
+  canStart:()=>app.dataset.route==='calendar'&&!!calendarRepository&&!editors.isOpen&&!paymentPanel.isOpen,
   onCommit:async(event,timing,{targetDate,mode})=>{
     const repo=calendarRepository;if(!repo)throw Error('Calendar storage is unavailable.');
     const view=monthController.view,selected=monthController.selection.selectedDate;
@@ -78,8 +79,9 @@ calendarDrag=createDragController({doc:document,win:window,preview:$('calendar-d
 const monthController=createMonthController({revealMonth:()=>{
   if(app.dataset.route!=='calendar')setRoute('calendar');
 },onEditEvent:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
+onViewPayment:(event,trigger)=>paymentPanel.open(event,trigger),onEditSource:()=>{setRoute('settings');$('feed-money-map-color').focus();},
 onCreateEvent:(date,slot,trigger)=>void editors.openEvent({date,slot,trigger}),onShowAgenda:()=>$('day-panel')?.scrollIntoView?.({block:'nearest'}),
-onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility,onOpenMonth:()=>{setView('month');monthController.focusSelectedDate();},swipeEnabled:()=>display.swipeNavigation&&!editors.isOpen,drag:calendarDrag});
+onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility,onOpenMonth:()=>{setView('month');monthController.focusSelectedDate();},swipeEnabled:()=>display.swipeNavigation&&!editors.isOpen&&!paymentPanel.isOpen,drag:calendarDrag});
 const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,getDefaultReminder:()=>reminders?.getDefaultReminder()??null,
   notify:message=>toast.show(message),onMutation:handleMutation,focusFallback:kind=>{
     if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
@@ -88,8 +90,11 @@ const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:(
   }});
 eventLists=createEventLists({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,
   onEdit:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
+  onViewPayment:(event,trigger)=>paymentPanel.open(event,trigger),
   onShowDate:date=>{monthController.showDate(date);monthController.focusSelectedDate();}});
-bindFeeds({onChange:value=>{monthController.setReadOnlySources(value);eventLists.setReadOnlySources(value);}});
+const feedConsumer=createFeedConsumer();
+const paymentPanel=createPaymentDetails({consumer:feedConsumer,focusFallback:()=>{if(app.dataset.route==='calendar')monthController.focusSelectedDate();else $('new-event').focus({preventScroll:true});}});
+bindFeeds({consumer:feedConsumer,onChange:value=>{monthController.setReadOnlySources(value);eventLists.setReadOnlySources(value);if(!value.events.length&&paymentPanel.isOpen)paymentPanel.close();},onRefresh:()=>paymentPanel.refresh()});
 const managementButtons=['new-event','day-new-event','sidebar-new-calendar','settings-new-calendar'];
 function setManagementReady(ready){void backupControls?.refresh();for(const id of managementButtons)$(id).disabled=!ready;eventLists.setReady(ready);}
 for(const id of ['new-event','day-new-event'])$(id).addEventListener('click',()=>void editors.openEvent({date:['agenda','search'].includes(app.dataset.route)?eventLists.defaultDate(app.dataset.route):monthController.selection.selectedDate,trigger:$(id)}));

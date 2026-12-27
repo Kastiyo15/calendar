@@ -107,4 +107,6 @@ Error codes include invalid-record, missing-calendar, conflict, referenced, seri
 
 ## CAL-16 read-only source
 
-No new database stores, schema changes or record migrations. Calendar stores its display opt-in `myspace.app.calendar.feed.money-map.v1` (yes or absent), independently of Money Map's publisher consent. Only the validated bounded snapshot at `myspace.shared.events.v1.money-map` is read. Projections have stable IDs `feed:money-map:YYYY-MM-DD`, a separate source calendar and an explicit readOnly flag; never persist them or route them into edit, drag, export, backup, local reminders or agenda widget data. See PHASE-2-INTEGRATIONS.md.
+No new database stores, schema changes or record migrations. Calendar stores its display opt-in `myspace.app.calendar.feed.money-map.v1` (yes or absent), independently of Money Map's publisher consent. The base projection reads the validated bounded snapshot at `myspace.shared.events.v1.money-map` is read. Projections have stable IDs `feed:money-map:YYYY-MM-DD`, a separate source calendar and an explicit readOnly flag; never persist them or route them into edit, drag, export, backup, local reminders or agenda widget data. See PHASE-2-INTEGRATIONS.md.
+
+Calendar v1.2.1 adds `myspace.app.calendar.feed.money-map.colour.v1` (validated #RRGGBB) independently of feed consent. The optional companion `myspace.shared.events.v1.money-map.details` is read only by the read-only payment panel, never persisted into Calendar data or an event projection. See PHASE-2-INTEGRATIONS.md.
