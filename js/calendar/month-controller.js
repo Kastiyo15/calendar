@@ -14,7 +14,7 @@ import {bindSwipeNavigation} from './swipe-navigation.js';
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown']);
 const safeColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:null;
-export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onViewPayment=null,onEditSource=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null,onOpenMonth=null,swipeEnabled=()=>true,drag=null}={}){
+export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null,onOpenMonth=null,swipeEnabled=()=>true,drag=null}={}){
   const $=id=>doc.getElementById(id);
   const mainGrid=$('month-grid'),miniGrid=$('mini-grid'),yearGrid=$('year-grid'),yearStatus=$('year-status'),yearView=$('year-view');
   const el=(tag,className,text)=>{
@@ -45,7 +45,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       if(date!==selection.selectedDate){transition(selectDate(selection,date));trigger=schedule.slot(date,slot)??trigger;}
       onCreateEvent(date,slot,trigger);
     }:null,
-    onEdit:onEditEvent,onViewPayment,drag});
+    onEdit:onEditEvent,drag});
   const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:yearGrid.contains(doc.activeElement)?yearGrid:null;
   const labelCache=new Map();
   const labelDate=date=>{
@@ -89,8 +89,8 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   }
   function eventChip(segment,date){
     const {event,startColumn,endColumn,lane,continuesBefore,continuesAfter}=segment;
-    const editable=!!onEditEvent&&!event.readOnly,viewable=!!onViewPayment&&event.readOnly,chip=el(editable||viewable?'button':'div','month-event');
-    if(event.readOnly){chip.dataset.readOnly='true';chip.setAttribute('aria-label','View '+event.title+' · '+labelDate(date)+' · '+event.calendarName+' · Read-only');if(viewable){chip.type='button';chip.dataset.eventId=event.id;chip.addEventListener('click',()=>onViewPayment(event,chip));}}
+    const editable=!!onEditEvent&&!event.readOnly,chip=el(editable?'button':'div','month-event');
+    if(event.readOnly){chip.dataset.readOnly='true';chip.setAttribute('aria-label',event.title+' · '+event.calendarName+' · Read-only');}
     if(editable){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title+' · '+eventTimeLabel(event,date)+' · '+event.calendarName);chip.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,chip,event.occurrenceKey));}
     else if(!event.readOnly)chip.setAttribute('aria-hidden','true');
     chip.title=event.title+(event.readOnly?' · '+event.calendarName+' · Read-only':'');
@@ -121,7 +121,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
           const chip=eventChip(segment,week[segment.startColumn].date),cell=monthCells.get(week[segment.startColumn].date);
           // The chip spans CSS columns, but belongs to its starting day in the accessibility tree.
           chip.id='month-chip-'+week[segment.startColumn].date+'-'+segment.lane;
-          if((onEditEvent||onViewPayment)&&cell)cell.setAttribute('aria-owns',[cell.getAttribute('aria-owns'),chip.id].filter(Boolean).join(' '));
+          if(onEditEvent&&cell)cell.setAttribute('aria-owns',[cell.getAttribute('aria-owns'),chip.id].filter(Boolean).join(' '));
           row.append(chip);
         }
         layout.hidden.forEach((count,column)=>{
@@ -156,7 +156,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       }
       return item;
     });
-    for(const source of readOnly.calendars){const item=el('li','calendar-list-item feed-source');const dot=el('span','event-dot');color(dot,source.color);item.append(dot,el('span','calendar-list-name',source.name),el('span','feed-label','Read-only'));if(onEditSource){const edit=el('button','ms-button calendar-edit','✎');edit.type='button';edit.title='Change '+source.name+' colour';edit.setAttribute('aria-label',edit.title);edit.addEventListener('click',()=>onEditSource(source.id,edit));item.append(edit);}items.push(item);}
+    for(const source of readOnly.calendars){const item=el('li','calendar-list-item feed-source');const dot=el('span','event-dot');color(dot,source.color);item.append(dot,el('span','calendar-list-name',source.name),el('span','feed-label','Read-only'));items.push(item);}
     list.replaceChildren(...items);restore?.focus({preventScroll:true});
     status.textContent=data.status==='error'?'Local calendars unavailable.':data.status==='loading'&&!items.length?'Loading calendars…':items.length?'':'No calendars yet.';
     status.hidden=!status.textContent;
@@ -185,7 +185,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
         }
         button.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,button,event.occurrenceKey));item.append(button);
         if(previous===event.id)restore=button;
-      }else if(event.readOnly&&onViewPayment){const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.dataset.readOnly='true';button.setAttribute('aria-label','View '+event.title+' · '+event.calendarName+' · Read-only');button.append(dot,content,el('span','event-edit-indicator','›'));button.addEventListener('click',()=>onViewPayment(event,button));item.append(button);if(previous===event.id)restore=button;}else {if(event.readOnly)item.dataset.readOnly='true';item.append(dot,content);}
+      }else {if(event.readOnly)item.dataset.readOnly='true';item.append(dot,content);}
       return item;
     }));restore?.focus({preventScroll:true});
   }

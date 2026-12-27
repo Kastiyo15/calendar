@@ -156,8 +156,7 @@
             <section id="data-preview" class="confirm-panel" hidden aria-labelledby="data-preview-title"><h3 id="data-preview-title" tabindex="-1"></h3><p id="data-preview-summary"></p><ul id="data-preview-warnings" class="muted preview-warnings"></ul><div class="confirm-actions"><button id="data-cancel" class="ms-button" type="button">Cancel</button><button id="data-confirm" class="ms-button ms-button--primary" type="button">Confirm</button></div></section>
           </section>
           <section class="settings-section"><h3>Connected app calendars</h3>
-            <label class="setting-row"><span><strong>Money Map</strong><span class="setting-description muted">Show generic scheduled payment days for the next 90 days. Enable the matching sharing switch in Money Map on this device. Read-only. Click a payment day to view optional shared details.</span></span><input type="checkbox" id="feed-money-map"></label>
-            <div class="setting-row feed-colour-row"><div><strong>Money Map colour</strong><p class="muted">Choose how payment days appear in Calendar.</p></div><div class="feed-colour-controls"><div id="feed-money-map-presets" class="color-presets" aria-label="Money Map colour presets"></div><div class="color-picker-row"><input id="feed-money-map-color" class="ms-input custom-color" type="color" aria-label="Custom Money Map colour" value="#81c9b1"><span id="feed-money-map-color-value" class="muted color-value"></span><button id="feed-money-map-color-reset" type="button" class="ms-button">Reset</button></div></div></div>
+            <label class="setting-row"><span><strong>Money Map</strong><span class="setting-description muted">Show generic scheduled payment days for the next 90 days. Enable the matching sharing switch in Money Map on this device. Read-only; no names, amounts or counts.</span></span><input type="checkbox" id="feed-money-map"></label>
             <p id="feed-money-map-status" class="muted setting-status" role="status"></p>
           </section>
           <section class="settings-section"><h3>MySpace integrations</h3>
@@ -245,16 +244,6 @@
       </div>
       <footer class="ms-dialog-footer editor-footer"><button class="ms-button danger-button" id="calendar-delete" type="button" hidden>Delete calendar</button><button class="ms-button ms-button--primary" id="calendar-save" type="submit">Save calendar</button></footer>
     </form>
-  </dialog>
-  <dialog class="ms-dialog ms-sheet editor-sheet payment-sheet" id="payment-dialog" aria-labelledby="payment-dialog-title">
-    <header class="ms-dialog-header editor-header"><h2 class="ms-dialog-title" id="payment-dialog-title">Payments due</h2><button class="ms-button" id="payment-close" type="button">Close</button></header>
-    <div class="ms-dialog-body editor-body payment-body">
-      <div class="payment-date muted" id="payment-date"></div>
-      <p class="payment-total" id="payment-total" hidden></p>
-      <p class="muted" id="payment-status" role="status"></p>
-      <ul class="payment-items" id="payment-items"></ul>
-      <p class="muted payment-note">Money Map · Read-only. Manage payments in Money Map.</p>
-    </div>
   </dialog>
   <div id="calendar-drag-preview" class="calendar-drag-preview" aria-hidden="true" hidden></div>
   <div id="calendar-drag-announcement" class="sr-only" role="status" aria-live="polite"></div>

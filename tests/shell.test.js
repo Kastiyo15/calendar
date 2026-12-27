@@ -1,5 +1,3 @@
-import {FEED_IDS} from '../js/calendar/event-feeds.js';
-import {PAYMENT_DETAIL_IDS} from '../js/calendar/payment-details.js';
 import {REMINDER_IDS} from '../js/calendar/reminders.js';
 import {BACKUP_IDS} from '../js/calendar/backup-controller.js';
 import {INTEGRATION_IDS} from '../js/calendar/integrations.js';
@@ -10,7 +8,7 @@ import {EDITOR_IDS} from '../js/calendar/editors.js';
 import {createDOMDouble,monthIds} from './support/dom-double.js';
 
 test('shell controller switches views/routes, saves sidebar and reports scoped offline readiness (DOM double)',async()=>{
-  const {doc,win,nodes,make}=createDOMDouble([...REMINDER_IDS,...BACKUP_IDS,...INTEGRATION_IDS,...EDITOR_IDS,...LIST_IDS,...monthIds,...FEED_IDS,...PAYMENT_DETAIL_IDS,'display-default','display-weekends','display-month-times','display-compact','display-swipe','display-status','new-event','day-new-event','sidebar-new-calendar','settings-new-calendar','settings-calendar-list','settings-calendar-status','app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','view-title','view-description','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status']);
+  const {doc,win,nodes,make}=createDOMDouble([...REMINDER_IDS,...BACKUP_IDS,...INTEGRATION_IDS,...EDITOR_IDS,...LIST_IDS,...monthIds,'feed-money-map','feed-money-map-status','display-default','display-weekends','display-month-times','display-compact','display-swipe','display-status','new-event','day-new-event','sidebar-new-calendar','settings-new-calendar','settings-calendar-list','settings-calendar-status','app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','view-title','view-description','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status']);
   nodes.app.dataset={route:'calendar',view:'month'};
   nodes['offline-status'].parentElement=make();
   const nav=['calendar','agenda','search','settings'].flatMap(route=>[make(),make()].map(el=>Object.assign(el,{dataset:{routeTarget:route}})));
