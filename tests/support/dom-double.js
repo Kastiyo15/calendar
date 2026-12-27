@@ -2,6 +2,7 @@
 export function createDOMDouble(ids){
   const doc=new EventTarget(),win=new EventTarget();
   function matches(el,selector){
+    if(selector==='[data-drag-handle]')return typeof el.dataset.dragHandle==='string';
     if(selector==='[data-date]')return typeof el.dataset.date==='string';
     if(selector==='.page')return !!el.inPage;
     if(selector.startsWith('.'))return el.className?.split(' ').includes(selector.slice(1));
@@ -16,6 +17,7 @@ export function createDOMDouble(ids){
     removeAttribute(k){this.attrs.delete(k);}
     append(...items){for(const child of items){child.parentElement=this;this.children.push(child);}}
     replaceChildren(...items){for(const child of this.children)child.parentElement=null;this.children=[];this.append(...items);}
+    remove(){if(this.parentElement){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;}}
     focus(){doc.activeElement=this;}
     closest(selector){return matches(this,selector)?this:this.parentElement?.closest(selector)??null;}
     contains(node){return !!node&&(this===node||this.children.some(child=>child.contains(node)));}

@@ -1,3 +1,20 @@
+# CAL-9 verification
+
+## Automated
+- Drag model tests cover inclusive civil spans/exclusive ends, 15-minute endpoint snapping, midnight rollover, minimum duration, unchanged timing, seconds retained by Month, stored vs display zone, DST elapsed duration, ambiguous/skipped wall times and type conversion refusal.
+- Repository double verifies normal commits preserve metadata, no-op, stale record refusal, individual recurring override updates, stale exception refusal and atomic quota failure. Controller double covers mouse threshold, touch grips, preview-before-write, invalid target cleanup, delayed Escape click suppression, pointer cancellation and edge velocity. The app-level Week test uses mocked schedule rectangles to exercise the real hit-test, shadow, commit and repaint path.
+- Build/check and all 77 automated tests pass. Native browser rendering and native pointer/touch behavior have not been verified because the Chromium executable is unavailable; use the following acceptance checks in a disposable profile.
+
+## Browser acceptance
+1. Month: drag a timed event across visible dates, including trailing days of another month; check displayed wall time and duration. Drag a multi-day all-day bar and resize at its two true endpoints; verify minimum one-day and clipped continuation edges.
+2. Week/Day: move a timed block to another time/day, resize from each true edge, drag over overlapping events, verify 15-minute snap, min duration, midnight bounds, shadow and preview without a write until drop. Scroll while dragging near viewport edges. All-day bars move only in the all-day row, not into timed slots.
+3. Check regular click opens the editor. Escape, invalid drop, pointer cancellation and switching views mid-drag leave the event untouched and do not accidentally open the editor. Try a competing-tab edit and verify the newer record survives; repeat offline once service worker update is active.
+4. Repeat in mobile width with real touch: scroll/tap on event body, use visible grips and handles, drag from Month selected-date agenda onto a date, and use the editor for compact timeline blocks. Check 320px/390px, short and multi-day events, and keyboard-only editor fallback. Check reduced motion.
+5. In Europe/London, reject a destination in the March skipped hour or an ambiguous October repeated endpoint; use the editor for explicit fold selection. Move a timed event stored in another zone and verify elapsed duration. Drag/resize an individual occurrence; verify original key becomes an override, other occurrences/master stay unchanged, and another drag updates the existing override.
+6. Verify hidden calendars, persistence after reload, no production storage clearing or migration, and that the prior CAL-7/8 regression checks below still hold.
+
+---
+
 # CAL-7/8 verification
 
 ## Automated

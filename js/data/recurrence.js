@@ -157,7 +157,7 @@ export function expandSeries(series,exceptions,startDate,endDateExclusive){
     if(exception?.kind==='cancel')return;
     const override=exception?.override;
     out.push({...series,...(override??{}),timing:override?.timing??timing,recurrence:null,
-      id:series.id+'|'+key,seriesId:series.id,occurrenceKey:key,isRecurring:true});
+      id:series.id+'|'+key,seriesId:series.id,occurrenceKey:key,isRecurring:true,exceptionRevision:exception?.revision??null});
   };
   for(const occurrence of occurrencesBetween(series,lower,upper)){
     const exception=byKey.get(occurrence.key);byKey.delete(occurrence.key);

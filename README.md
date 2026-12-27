@@ -1,5 +1,5 @@
-# Calendar — CAL-7/8
-Calendar is a new, standalone MySpace application. This release retains the approved shell and CAL-3 data foundations, and builds on the live Month scheduling view. Navigate months, select dates, view the synchronized mini-calendar and selected-day agenda, and display stored non-recurring events. CAL-5 adds event creation, editing and deletion, category calendars with independent colours, and persisted visibility. CAL-6 adds the functional Week and Day hourly schedules. CAL-7/8 add the Agenda and Search views, recurrence expansion, annual presets and editing scopes. The app does not seed sample data.
+# Calendar — CAL-9
+Calendar is a new, standalone MySpace application. This release retains the approved shell and CAL-3 data foundations, and builds on the live Month scheduling view. Navigate months, select dates, view the synchronized mini-calendar and selected-day agenda, and display stored non-recurring events. CAL-5 adds event creation, editing and deletion, category calendars with independent colours, and persisted visibility. CAL-6 adds the functional Week and Day hourly schedules. CAL-7/8 add the Agenda and Search views, recurrence expansion, annual presets and editing scopes. CAL-9 adds direct scheduling with drag-to-move and resize. The app does not seed sample data.
 
 ## Run and deploy
 - Extract this archive, then upload the **contents of the calendar folder** (including hidden .github files) into a new GitHub repository named `calendar`. Do not overwrite MySpace, Dashboard Core or the template.
@@ -39,7 +39,7 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 - Click an empty half-hour slot to open a prefilled one-hour event (including next-day rollover); click the all-day row for a date-only event. Existing event blocks open the reusable editor. Use arrow keys within the timed-slot grid, and Tab/Enter for event and date controls.
 - All-day spans have their own lanes. Timed events are split at civil midnight and clock transitions; overlapping events share width. Very short events get a minimum visible extent when space permits. Heavy overlaps are capped at three timed lanes in Week and five in Day, with an explicit count linking to the selected-day agenda. All events remain accessible there.
 - A current-time line updates every minute on the current date. Initial view scrolls near current time (today) or 09:00, without resetting the scroll position during ordinary data refresh. DST gap slots are unavailable; a repeated hour uses the existing editor's explicit occurrence choice.
-- Dragging and resizing are deferred to CAL-9.
+- Move timed blocks with the body (mouse) or move grip and resize at the actual start/end edges. See CAL-9 below.
 
 ## Agenda and Search (CAL-7)
 - Agenda uses independently navigable 7-, 30- or 60-day ranges from today, with text, calendar, and event-type filters. Search has explicit From/To inclusive dates (up to 366 days), defaulting to 90 days before today through 275 days after today. All matching occurrences appear once per date-range result, ordered by date and time, and are paginated in batches of 50.
@@ -56,5 +56,11 @@ Run `npm run build` after any theme or runtime changes. It generates css/identit
 ## Release workflow
 `npm run build` → `npm run check` → `npm test` → browser checks → commit. Keep pinned Core unchanged. To adopt a successful service-worker update, close all old Calendar tabs/embedded viewers and reopen. Do not clear origin-wide browser data. No backend, external services, auth, cloud sync, sample user data, or widget summaries. CAL-3 includes internal backup preview/restore and recovery primitives; user-facing backup controls are deferred to CAL-11.
 
+## Direct scheduling (CAL-9)
+- Drag a Month event to another date to move it; timed events retain their display-zone wall-clock start, including seconds, and elapsed duration. In Week/Day drag timed blocks to another time or visible day; the destination endpoint snaps to 15 minutes. Drag actual top/bottom edges to adjust start/end (minimum 15 minutes). All-day bars move or resize by whole days using their left/right edges, with a minimum of one day.
+- Drag previews, highlighted destinations and timeline shadows are temporary; only a changed, valid drop writes. Auto-scroll near schedule edges or the page edge in Month. Escape, pointer cancellation, hiding the view or changing calendar data cancels the gesture. Invalid dates/times, all-day/timed conversion, and ambiguous clock-fold or skipped clock-gap destinations are rejected. Use the editor for explicit fold choices, type conversion, or precise times.
+- On touch, use the visible grip to move, and the edge handles to resize. Ordinary touches on event bodies still allow scrolling and editing. On compact/mobile Month, use the selected-date agenda row's grip and drop onto a date. Very short or compact timeline blocks may require the editor for resizing or moving. Keyboard users can still open the editor to change date/time and duration.
+- Dragging a repeating event changes **only that occurrence**, leaving the series and other occurrences intact. Use the editor for whole-series/following changes. Revision checks prevent silent overwrites of concurrently edited events and exceptions; storage failures do not persist a partial change.
+
 ## Next stage
-CAL-9: drag-and-drop scheduling and event resizing. CAL-10: reminders and notification preferences. No later batches have been implemented.
+CAL-10: reminders and notification preferences. No later batches have been implemented.

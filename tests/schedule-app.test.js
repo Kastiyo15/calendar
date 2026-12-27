@@ -13,7 +13,7 @@ const waitFor=async(predicate,message)=>{
 };
 const find=(root,fn)=>fn(root)?root:root.children.map(c=>find(c,fn)).find(Boolean);
 test('app + repository double: saving a scheduled event preserves Day/Week and refreshes block',async()=>{
-  const {doc,win,nodes:n,make}=createDOMDouble([...EDITOR_IDS,...LIST_IDS,...monthIds,'new-event','day-new-event','sidebar-new-calendar','settings-new-calendar','settings-calendar-list','settings-calendar-status','app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status','day-panel']);
+  const {doc,win,nodes:n,make}=createDOMDouble([...EDITOR_IDS,...LIST_IDS,...monthIds,'new-event','day-new-event','sidebar-new-calendar','settings-new-calendar','settings-calendar-list','settings-calendar-status','app','toast','main','calendar-page','agenda-page','search-page','settings-page','page-title','agenda-date','version','sidebar-toggle','sidebar-setting','preferences-status','offline-status','offline-setting','storage-status','day-panel','calendar-drag-preview','calendar-drag-announcement']);
   n.app.dataset={route:'calendar',view:'month'};n['offline-status'].parentElement=make();doc.body=make();
   const views=['month','week','day'].map(view=>Object.assign(make(),{dataset:{viewTarget:view}}));
   doc.querySelectorAll=s=>s==='[data-view-target]'?views:[];
@@ -42,5 +42,29 @@ test('app + repository double: saving a scheduled event preserves Day/Week and r
   n['event-title'].value='Scheduled edit';n['event-form'].emit('submit');
   await waitFor(()=>!!find(n['timeline-scroll'],x=>x.className==='schedule-event-title'&&x.textContent==='Scheduled edit'),'Edited block did not repaint');
   assert.equal(n.app.dataset.view,'week');assert.equal((await repo.get('events',first.id)).title,'Scheduled edit');
+  // Exercise the real schedule geometry and pointer-to-repository wiring with
+  // deterministic rectangles, not a claim about native layout.
+  const scroller=n['timeline-scroll'],rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
+  const all=(root,fn)=>[...(fn(root)?[root]:[]),...root.children.flatMap(c=>all(c,fn))];
+  const block=find(scroller,x=>x.dataset.eventId===first.id);
+  assert.equal(block.dataset.dragEnabled,'true');
+  assert(block.children.some(c=>c.dataset.dragHandle==='start'));
+  assert(block.children.some(c=>c.dataset.dragHandle==='end'));
+  scroller.getBoundingClientRect=()=>rect(0,0,800,1540);
+  find(scroller,x=>x.className==='schedule-top').getBoundingClientRect=()=>rect(0,0,800,100);
+  find(scroller,x=>x.className.includes('schedule-gutter')).getBoundingClientRect=()=>rect(0,0,60,100);
+  const cols=all(scroller,x=>x.className==='schedule-day-column');
+  cols.forEach((c,i)=>c.getBoundingClientRect=()=>rect(60+i*100,100,100,1440));
+  const x=cols.indexOf(block.parentElement)*100+110;
+  block.emit('pointerdown',{pointerId:11,pointerType:'mouse',button:0,clientX:x,clientY:765});
+  const gesture=(type,y)=>{const event=new Event(type,{cancelable:true});Object.assign(event,{pointerId:11,clientX:x,clientY:y});doc.dispatchEvent(event);};
+  gesture('pointermove',825);
+  assert(!n['calendar-drag-preview'].hidden);
+  assert(find(scroller,x=>x.className==='schedule-drag-shadow'));
+  assert.equal((await repo.get('events',first.id)).timing.startLocal,first.timing.startLocal);
+  gesture('pointerup',825);
+  await waitFor(()=>!!find(scroller,x=>x.className==='schedule-event-time'&&x.textContent.startsWith('12:00')),'Drag move did not repaint');
+  assert.equal((await repo.get('events',first.id)).timing.startLocal.slice(11,16),'12:00');
+  assert(n['calendar-drag-preview'].hidden);assert.equal(n.app.dataset.view,'week');assert(!n['event-dialog'].open);
   n.toast.children.at(-1).click();repo.close();
 });

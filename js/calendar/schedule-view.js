@@ -1,13 +1,15 @@
 import {formatCivilDate,instantToLocal} from '../data/dates.js';
+import {containsPoint,dragHandle} from './drag-controller.js';
+import {displayDates} from './drag-model.js';
 import {eventDetailLabel} from './month-model.js';
 import {scheduleDays,dayClock,validSlot,timedSegments,layoutTimed,layoutAllDay,minuteLabel,localMinute,supportedDate,HOUR_HEIGHT,SLOT_MINUTES} from './schedule-model.js';
 
-export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,onEdit}){
+export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,onEdit,drag=null}){
   const el=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const color=(node,c)=>{if(typeof c==='string'&&/^#[\da-f]{6}$/i.test(c))node.style.setProperty('--event-color',c);};
   const css=(node,k,v)=>node.style.setProperty(k,String(v));
   const button=(cls,label)=>{const n=el('button',cls);n.type='button';if(label)n.setAttribute('aria-label',label);return n;};
-  let slots=new Map(),headers=new Map(),eventButtons=new Map(),lines=new Map(),state=null,focusKey=null,paintKey=null;
+  let slots=new Map(),headers=new Map(),eventButtons=new Map(),lines=new Map(),columns=new Map(),allSlots=new Map(),topBand=null,state=null,focusKey=null,paintKey=null;
   const dateLabel=d=>formatCivilDate(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const slotKey=(date,minute)=>date+'|'+minute;
   const position=(node,start,end)=>{css(node,'--slot-top',start*HOUR_HEIGHT/60+'px');css(node,'--slot-height',(end-start)*HOUR_HEIGHT/60+'px');};
@@ -44,13 +46,57 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,node,event.occurrenceKey));
     eventButtons.set(key,node);return node;
   }
+  const geometry={scroll:scroller,hit(x,y,surface){
+    if(root.hidden||!state||typeof scroller.getBoundingClientRect!=='function')return null;
+    const viewport=scroller.getBoundingClientRect();
+    if(!containsPoint(viewport,x,y))return null;
+    // The sticky gutter and header are not drop targets, even when a column's
+    // underlying rect intersects them after scrolling.
+    const gutter=scroller.querySelector('.schedule-gutter')?.getBoundingClientRect?.();
+    if(gutter&&x<gutter.right)return null;
+    if(surface==='date'){
+      for(const [date,node] of allSlots){
+        if(!node.disabled&&containsPoint(node.getBoundingClientRect(),x,y))return {date,node};
+      }
+      return null;
+    }
+    const top=topBand?.getBoundingClientRect?.();
+    if(top&&y<top.bottom)return null;
+    for(const [date,node] of columns){
+      const r=node.getBoundingClientRect();
+      if(!containsPoint(r,x,y)||!supportedDate(date))continue;
+      const minute=Math.max(0,Math.min(1440,(y-r.top)/r.height*1440));
+      const clock=dayClock(date,state.zone);
+      return {date,minute,node,invalid:validSlot(clock,minute)?null:'That time is skipped because the clock changes.',
+        preview(timing,color,zone){
+          const dates=displayDates(timing,zone),segments=timedSegments([{id:'drag-preview',timing,allDay:false,startDate:dates.start,lastDate:dates.last}],clock);
+          const shadow=el('div','schedule-drag-shadow');shadow.setAttribute('aria-hidden','true');
+          if(/^#[\da-f]{6}$/i.test(color??''))shadow.style.setProperty('--event-color',color);
+          for(const segment of segments){
+            const part=el('div','schedule-drag-part');position(part,segment.startMinute,segment.endMinute);shadow.append(part);
+          }
+          node.append(shadow);return shadow;
+        }};
+    }
+    return null;
+  }};
+  function addDrag(node,segment,surface,zone){
+    if(!drag||!onEdit||!Number.isSafeInteger(segment.event.revision))return;
+    const modes=['move'];
+    const add=(mode,cls,label)=>{modes.push(mode);node.append(dragHandle(doc,mode,cls,label));};
+    node.append(dragHandle(doc,'move','drag-handle--move','Drag to move'));
+    if(!segment.continuesBefore)add('start',surface==='timed'?'drag-handle--top':'drag-handle--left','Drag to resize start');
+    if(!segment.continuesAfter)add('end',surface==='timed'?'drag-handle--bottom':'drag-handle--right','Drag to resize end');
+    node.title+=' · Drag to move or resize'+(segment.event.isRecurring?' this occurrence':'');
+    drag.bind(node,segment.event,{surface,geometry,zone,modes});
+  }
   function paint({view,selectedDate,today,zone,events,dataStatus,error,recurringPending,ready,now}){
     root.hidden=view==='month';if(root.hidden){paintKey=null;return;}
     const days=scheduleDays(view,selectedDate),key=view+'|'+days[0].date+'|'+zone;
     const changed=key!==paintKey,selectionChanged=state?.selectedDate!==selectedDate,old=doc.activeElement?.dataset??{},hadFocus=scroller.contains(doc.activeElement);
     const scrollX=scroller.scrollLeft??0,scrollY=scroller.scrollTop??0;
     paintKey=key;state={view,selectedDate,zone};
-    slots=new Map();headers=new Map();eventButtons=new Map();lines=new Map();
+    slots=new Map();headers=new Map();eventButtons=new Map();lines=new Map();columns=new Map();allSlots=new Map();topBand=null;
     const clocks=days.map(d=>dayClock(d.date,zone));
     const timed=clocks.map(c=>layoutTimed(timedSegments(events,c),view==='week'?3:5));
     const all=layoutAllDay(days,events);
@@ -74,8 +120,8 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
       if(hidden){const more=button('schedule-more','Show all events on '+fullDate);more.textContent='+'+hidden+' more';more.addEventListener('click',()=>onSelect(date,'agenda'));head.append(more);}
       header.append(head);
       const addAll=button('schedule-all-slot','Add all-day event on '+fullDate);addAll.disabled=!dayReady;addAll.dataset.date=date;addAll.dataset.slotKey=slotKey(date,'all');
-      css(addAll,'grid-column',String(i+2));css(addAll,'grid-row','1 / -1');addAll.addEventListener('click',()=>openCreate(date,{allDay:true},addAll));allDay.append(addAll);slots.set(addAll.dataset.slotKey,addAll);
-      const col=el('div','schedule-day-column');col.dataset.date=date;col.dataset.selected=String(isSelected);col.dataset.today=String(isToday);
+      css(addAll,'grid-column',String(i+2));css(addAll,'grid-row','1 / -1');addAll.addEventListener('click',()=>openCreate(date,{allDay:true},addAll));allDay.append(addAll);slots.set(addAll.dataset.slotKey,addAll);allSlots.set(date,addAll);
+      const col=el('div','schedule-day-column');col.dataset.date=date;col.dataset.selected=String(isSelected);col.dataset.today=String(isToday);columns.set(date,col);
       const grid=el('div','schedule-slots');
       for(let minute=0;minute<1440;minute+=SLOT_MINUTES){
         const slot=button('schedule-slot','Add event on '+fullDate+' at '+minuteLabel(minute));slot.dataset.slotKey=slotKey(date,minute);
@@ -102,7 +148,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
         position(n,segment.visualStart,segment.visualEnd);css(n,'--lane',segment.lane);css(n,'--lanes',segment.lanes);
         n.dataset.continuesBefore=String(segment.continuesBefore);n.dataset.continuesAfter=String(segment.continuesAfter);
         n.dataset.compact=String(segment.visualEnd-segment.visualStart<42);n.dataset.tiny=String(segment.visualEnd-segment.visualStart<13);
-        n.append(el('strong','schedule-event-title',segment.event.title+(segment.event.isRecurring?' ↻':'')),el('span','schedule-event-time',segment.label));col.append(n);
+        n.append(el('strong','schedule-event-title',segment.event.title+(segment.event.isRecurring?' ↻':'')),el('span','schedule-event-time',segment.label));if(ready&&dataStatus==='ready')addDrag(n,segment,'timed',zone);col.append(n);
       }
       const line=el('div','schedule-now');line.setAttribute('aria-hidden','true');line.hidden=true;lines.set(date,line);col.append(line);hours.append(col);
     });
@@ -110,13 +156,13 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
       const date=days[segment.startColumn].date,n=editButton(segment.event,date,'schedule-all-event',segment.event.id+'|all|'+date);
       css(n,'grid-column',(segment.startColumn+2)+' / span '+(segment.endColumn-segment.startColumn+1));css(n,'grid-row',segment.lane+1);
       n.dataset.continuesBefore=String(segment.continuesBefore);n.dataset.continuesAfter=String(segment.continuesAfter);
-      n.append(el('span','event-dot'),el('strong','schedule-event-title',segment.event.title+(segment.event.isRecurring?' ↻':'')));allDay.append(n);
+      n.append(el('span','event-dot'),el('strong','schedule-event-title',segment.event.title+(segment.event.isRecurring?' ↻':'')));if(ready&&dataStatus==='ready')addDrag(n,segment,'date',zone);allDay.append(n);
     }
     // One timed-slot tab stop; arrow navigation exposes all other available slots.
     const preferred=(!changed&&(!selectionChanged||hadFocus)&&slots.get(focusKey)&&!slots.get(focusKey).disabled?slots.get(focusKey):null)??slots.get(slotKey(selectedDate,9*60));
     let tab=preferred&&!preferred.disabled?preferred:[...slots.values()].find(n=>!n.disabled&&!n.dataset.slotKey.endsWith('|all'));
     if(tab){tab.tabIndex=0;focusKey=tab.dataset.slotKey;}
-    const top=el('div','schedule-top');top.append(header,allDay);const inner=el('div','schedule-inner');inner.dataset.view=view;inner.append(top,hours);
+    const top=el('div','schedule-top');topBand=top;top.append(header,allDay);const inner=el('div','schedule-inner');inner.dataset.view=view;inner.append(top,hours);
     scroller.replaceChildren(inner);
     status.textContent=dataStatus==='loading'?'Loading events…':dataStatus==='error'?(error||'Calendar storage unavailable.'):recurringPending?'Some recurring events could not be displayed.':'';
     status.hidden=!status.textContent;tick(now);

@@ -4,13 +4,14 @@ import {
   gridQuery,projectEvents,eventsOnDate,eventTimeLabel,layoutWeek,MIN_MONTH,MAX_MONTH,monthStart
 } from './month-model.js';
 
+import {containsPoint,dragHandle} from './drag-controller.js';
 import {createScheduleView} from './schedule-view.js';
 import {viewHeading,moveView} from './schedule-model.js';
 
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown']);
 const safeColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:null;
-export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null}={}){
+export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null,drag=null}={}){
   const $=id=>doc.getElementById(id);
   const mainGrid=$('month-grid'),miniGrid=$('mini-grid');
   const el=(tag,className,text)=>{
@@ -28,6 +29,12 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   let hiddenIds=new Set();
   const visibleEvents=()=>data.events.filter(event=>!hiddenIds.has(event.calendarId));
   const buttonFor=(root,date)=>root.querySelector('[data-date="'+date+'"]');
+  const monthCells=new Map();
+  const monthGeometry={pageScroll:true,hit(x,y){
+    if(mainGrid.hidden||activeView!=='month')return null;
+    for(const [date,node] of monthCells)if(date>=MIN_MONTH&&monthStart(date)<=MAX_MONTH&&containsPoint(node.getBoundingClientRect?.(),x,y))return {date,node};
+    return null;
+  }};
   const scheduleRoot=$('timeline-view');
   const schedule=createScheduleView({doc,root:scheduleRoot,scroller:$('timeline-scroll'),status:$('timeline-status'),
     onSelect:(date,target)=>{transition(selectDate(selection,date));if(target==='agenda'){onShowAgenda?.();$('day-heading').focus?.({preventScroll:false});}else schedule.focusSelected();},
@@ -35,7 +42,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       if(date!==selection.selectedDate){transition(selectDate(selection,date));trigger=schedule.slot(date,slot)??trigger;}
       onCreateEvent(date,slot,trigger);
     }:null,
-    onEdit:onEditEvent});
+    onEdit:onEditEvent,drag});
   const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:null;
   const labelCache=new Map();
   const labelDate=date=>{
@@ -74,7 +81,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       if(!mini&&events.length>max)indicators.append(el('span','indicator-overflow',events.length-max>99?'99+':'+'+(events.length-max)));
       button.append(indicators);
     }
-    cell.append(button);
+    cell.append(button);if(!mini)monthCells.set(day.date,cell);
     return cell;
   }
   function eventChip(segment){
@@ -89,10 +96,18 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     const dot=el('span','event-dot');color(dot,event.color);chip.append(dot);
     if(!event.allDay&&!event.multiDay)chip.append(el('span','event-time',event.startTime));
     chip.append(el('span','event-title',event.title));if(event.isRecurring)chip.append(el('span','event-repeat-mark','↻'));
+    if(drag&&onEditEvent&&data.status==='ready'&&Number.isSafeInteger(event.revision)){
+      const modes=['move'];
+      chip.append(dragHandle(doc,'move','drag-handle--move','Drag to move'));
+      if(event.allDay&&!continuesBefore){modes.push('start');chip.append(dragHandle(doc,'start','drag-handle--left','Drag to resize start'));}
+      if(event.allDay&&!continuesAfter){modes.push('end');chip.append(dragHandle(doc,'end','drag-handle--right','Drag to resize end'));}
+      chip.title+=' · Drag to move'+(event.allDay?' or resize':'')+(event.isRecurring?' this occurrence':'');
+      drag.bind(chip,event,{surface:'date',geometry:monthGeometry,zone,modes});
+    }
     return chip;
   }
   function paintGrid(root,mini,byDate){
-    const parts=[header(mini)];
+    const parts=[header(mini)];if(!mini)monthCells.clear();
     for(const week of grid.weeks){
       const row=el('div',mini?'mini-week':'month-week');row.setAttribute('role','row');
       for(let i=0;i<week.length;i++)row.append(dayCell(week[i],i,mini,byDate.get(week[i].date)));
@@ -152,13 +167,19 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
         el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName+(event.isRecurring?' · Repeats':'')));
       if(onEditEvent){
         const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.setAttribute('aria-label','Edit '+event.title);
-        button.append(dot,content,el('span','event-edit-indicator','›'));button.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,button,event.occurrenceKey));item.append(button);
+        button.append(dot,content,el('span','event-edit-indicator','›'));
+        if(drag&&activeView==='month'&&data.status==='ready'&&Number.isSafeInteger(event.revision)){
+          button.append(dragHandle(doc,'move','drag-handle--agenda','Drag to another calendar day'));
+          drag.bind(button,event,{surface:'date',geometry:{...monthGeometry,origin:()=>({date})},zone,bodyMove:false});
+        }
+        button.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,button,event.occurrenceKey));item.append(button);
         if(previous===event.id)restore=button;
       }else item.append(dot,content);
       return item;
     }));restore?.focus({preventScroll:true});
   }
   function paint(focusRoot=focusedRoot()){
+    drag?.cancel('Calendar view changed. Scheduling change cancelled.');
     $('month-title').textContent=viewHeading(activeView,selection);
     $('mini-month-title').textContent=formatCivilDate(selection.month,{month:'long',year:'numeric'});
     const monthActive=activeView==='month';

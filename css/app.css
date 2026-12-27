@@ -425,3 +425,47 @@ button.month-event:active{scale:.97}
 .repeat-day:active span{scale:.97}
 @media(prefers-reduced-motion:reduce){.repeat-day:active span{scale:1}}
 .ms-theme:is([data-ms-motion="off"],[data-ms-motion="reduced"]) .repeat-day:active span{scale:1}
+
+/* CAL-9 — direct scheduling. Handles opt in to touch dragging; event bodies
+   remain scrollable/tappable. The preview is ephemeral and never persisted. */
+[data-drag-enabled="true"]{cursor:grab}
+.month-event[data-drag-enabled="true"],.schedule-all-event[data-drag-enabled="true"],.day-event-button[data-drag-enabled="true"]{position:relative}
+.drag-handle{position:absolute;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0}
+.drag-handle--move{right:10px;top:3px;bottom:3px;width:17px;display:grid;place-items:center;cursor:grab}
+.drag-handle--move::before,.drag-handle--agenda::before{content:"";width:9px;height:12px;background:radial-gradient(circle,var(--cal-text) 1px,transparent 1.4px) 0 0/4px 4px;opacity:.8}
+.drag-handle--left,.drag-handle--right{top:0;bottom:0;width:9px;cursor:ew-resize}
+.drag-handle--left{left:0}.drag-handle--right{right:0}
+.drag-handle--top,.drag-handle--bottom{left:0;right:0;height:8px;cursor:ns-resize}
+.drag-handle--top{top:0}.drag-handle--bottom{bottom:0}
+.drag-handle--left::before,.drag-handle--right::before,.drag-handle--top::before,.drag-handle--bottom::before{content:"";position:absolute;top:35%;bottom:35%;left:42%;right:42%;min-width:2px;min-height:2px;border-radius:4px;background:var(--cal-text);opacity:.8}
+.drag-handle--top::before,.drag-handle--bottom::before{top:35%;bottom:35%;left:38%;right:38%}
+.schedule-event .drag-handle--move{right:1px;top:9px;bottom:9px}
+.day-event-button[data-drag-enabled="true"]{cursor:pointer;padding-right:25px}
+.drag-handle--agenda{right:0;top:0;bottom:0;width:25px;opacity:.6;display:grid;place-items:center;cursor:grab}
+[data-drag-enabled="true"]:hover .drag-handle,[data-drag-enabled="true"]:focus-visible .drag-handle{opacity:.75}
+[data-drag-enabled="true"]:hover .drag-handle:hover{opacity:1}
+[data-drag-source="true"]{opacity:.35!important;cursor:grabbing!important;scale:1!important}
+body[data-calendar-dragging="true"],body[data-calendar-dragging="true"] *{cursor:grabbing!important;user-select:none!important}
+.month-day[data-drag-target="true"],.schedule-all-slot[data-drag-target="true"],.schedule-day-column[data-drag-target="true"]{box-shadow:inset 0 0 0 2px var(--cal-accent);background:color-mix(in srgb,var(--cal-accent) 9%,var(--cal-sidebar))}
+.schedule-drag-shadow{position:absolute;inset:0;z-index:5;pointer-events:none}
+.schedule-drag-part{position:absolute;top:var(--slot-top);height:max(3px,var(--slot-height));left:3px;right:3px;border:1px dashed var(--event-color,var(--cal-accent));border-inline-start:3px solid var(--event-color,var(--cal-accent));border-radius:5px;background:color-mix(in srgb,var(--event-color,var(--cal-accent)) 17%,transparent)}
+.calendar-drag-preview{position:fixed;z-index:10000;left:0;top:0;transform:translate(var(--drag-x,0px),var(--drag-y,0px));width:max-content;max-width:min(280px,calc(100vw - 16px));padding:9px 12px;display:flex;flex-direction:column;gap:3px;background:var(--cal-surface-raised);border:1px solid var(--cal-control-border);border-inline-start:3px solid var(--event-color,var(--cal-accent));border-radius:9px;box-shadow:var(--ms-shadow);pointer-events:none;color:var(--cal-text);font-size:12px}
+.calendar-drag-preview strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calendar-drag-preview span{color:var(--cal-muted);overflow-wrap:anywhere}
+.calendar-drag-preview[data-invalid="true"]{border-color:var(--cal-status-error)}
+.calendar-drag-preview[data-invalid="true"] span{color:var(--cal-status-error)}
+.drag-preview-note{font-size:11px}
+@media(pointer:coarse){
+  .drag-handle{opacity:.75}
+  .drag-handle--move{width:26px;right:10px}
+  .schedule-event .drag-handle--move{right:0;width:25px;top:11px;bottom:11px}
+  .drag-handle--left,.drag-handle--right{width:12px}
+  .drag-handle--top,.drag-handle--bottom{height:11px}
+  .schedule-event[data-compact="true"] .drag-handle--top,.schedule-event[data-compact="true"] .drag-handle--bottom{display:none}
+  .schedule-event[data-compact="true"] .drag-handle--move{top:0;bottom:0}
+  .schedule-event[data-tiny="true"] .drag-handle{display:none}
+  .schedule-event[data-drag-enabled="true"]{padding-right:24px}
+  .schedule-all-event[data-drag-enabled="true"]{padding-right:36px}
+  .day-event-button[data-drag-enabled="true"]{padding-right:36px}
+  .drag-handle--agenda{width:34px}
+}

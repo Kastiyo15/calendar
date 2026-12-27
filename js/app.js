@@ -6,6 +6,8 @@ import { openCalendarRepository } from './data/storage.js';
 import { todayInZone,formatCivilDate,browserTimeZone,civilDateInZone,addCivilDays } from './data/dates.js';
 import { createMonthController } from './calendar/month-controller.js';
 import { createEditors } from './calendar/editors.js';
+import {createDragController} from './calendar/drag-controller.js';
+import {commitEventTiming,displayDates} from './calendar/drag-model.js';
 import {createEventLists} from './calendar/list-controller.js';
 import { createVisibilityStore } from './calendar/visibility.js';
 
@@ -14,11 +16,12 @@ const app = $('app');
 const toast=createToast($('toast'));
 const routes = ['calendar','agenda','search','settings'];
 const views = ['month','week','day'];
-let eventLists=null;
+let eventLists=null,calendarDrag=null;
 
 function setRoute(route, trigger) {
   if(!routes.includes(route))return;
   const previous = app.dataset.route;
+  if(previous!==route)calendarDrag?.cancel();
   app.dataset.route=route;
   for(const name of routes)$(name+'-page').hidden=name!==route;
   document.querySelectorAll('nav [data-route-target]').forEach(btn=>{
@@ -44,11 +47,31 @@ let catalogStatus='Opening local calendars…';
 const visibility=createVisibilityStore();
 let visibilityQueue=Promise.resolve();
 const visibilityOverrides=new Map();
+calendarDrag=createDragController({doc:document,win:window,preview:$('calendar-drag-preview'),announce:$('calendar-drag-announcement'),
+  canStart:()=>app.dataset.route==='calendar'&&!!calendarRepository&&!editors.isOpen,
+  onCommit:async(event,timing,{targetDate,mode})=>{
+    const repo=calendarRepository;if(!repo)throw Error('Calendar storage is unavailable.');
+    const view=monthController.view,selected=monthController.selection.selectedDate;
+    let record;
+    try{record=await commitEventTiming(repo,event,timing);}catch(error){
+      if(error?.code==='conflict'||error?.code==='missing-occurrence')refreshCalendar();
+      throw error;
+    }
+    if(!record)return;
+    if(app.dataset.route==='calendar'&&!editors.isOpen&&calendarRepository===repo&&monthController.view===view&&monthController.selection.selectedDate===selected){
+      const {start,last}=displayDates(timing,browserTimeZone()),date=targetDate<start?start:targetDate>last?last:targetDate;
+      monthController.showDate(date);
+    }
+    await handleMutation({kind:'event',action:'update',record,preserveDate:true});
+    toast.show((mode==='move'?'Event moved.':'Event resized.')+(event.seriesId?' This occurrence only.':''));
+  },
+  onError:message=>toast.show(message)
+});
 const monthController=createMonthController({revealMonth:()=>{
   if(app.dataset.route!=='calendar')setRoute('calendar');
 },onEditEvent:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
 onCreateEvent:(date,slot,trigger)=>void editors.openEvent({date,slot,trigger}),onShowAgenda:()=>$('day-panel')?.scrollIntoView?.({block:'nearest'}),
-onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility});
+onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility,drag:calendarDrag});
 const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,
   notify:message=>toast.show(message),onMutation:handleMutation,focusFallback:kind=>{
     if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
