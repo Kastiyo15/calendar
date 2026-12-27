@@ -112,7 +112,7 @@ test('CAL-17 optional detail stays inside unchanged v1 contract and revocation c
   await adapter.setDetail(true);const detailed=read().value;
   assert(validateSnapshot(detailed,{appId:'calendar',widgetId:'agenda',now}));
   assert.equal(detailed.content.stats[2].value,'3 / 7');assert(!JSON.stringify(detailed).includes('SECRET'));
-  assert((await adapter.setDetail(false)).ok);assert.equal(read().value.content.stats.length,2);
+  assert((await adapter.setDetail(false)).ok);assert.equal(read().value.content.stats.length,2);assert(Date.parse(read().value.updatedAt)>Date.parse(detailed.updatedAt));
   await adapter.setDetail(true);await adapter.setWidget(false);assert(!f.map.has(DETAIL_PREF));assert(!f.map.has(widgetKey('calendar','agenda')));
   await adapter.setWidget(true);assert.equal(read().value.content.stats.length,2);repo.close();
 });

@@ -29,8 +29,8 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   let selection=createMonthSelection(today),grid=monthGrid(selection.month),activeView='month';
   let repository=null,storageError=null,requestId=0;
   let data={status:'loading',events:[],calendars:[],recurringPending:false,error:''};
-  let hiddenIds=new Set();
-  const visibleEvents=()=>data.events.filter(event=>!hiddenIds.has(event.calendarId));
+  let hiddenIds=new Set(),readOnly={calendars:[],events:[]};
+  const visibleEvents=()=>[...data.events.filter(event=>!hiddenIds.has(event.calendarId)),...readOnly.events];
   const buttonFor=(root,date)=>root.querySelector('[data-date="'+date+'"]');
   const monthCells=new Map();
   const monthGeometry={pageScroll:true,hit(x,y){
@@ -89,17 +89,18 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
   }
   function eventChip(segment,date){
     const {event,startColumn,endColumn,lane,continuesBefore,continuesAfter}=segment;
-    const chip=el(onEditEvent?'button':'div','month-event');
-    if(onEditEvent){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title+' · '+eventTimeLabel(event,date)+' · '+event.calendarName);chip.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,chip,event.occurrenceKey));}
-    else chip.setAttribute('aria-hidden','true');
-    chip.title=event.title;
+    const editable=!!onEditEvent&&!event.readOnly,chip=el(editable?'button':'div','month-event');
+    if(event.readOnly){chip.dataset.readOnly='true';chip.setAttribute('aria-label',event.title+' · '+event.calendarName+' · Read-only');}
+    if(editable){chip.type='button';chip.tabIndex=-1;chip.dataset.eventId=event.id;chip.setAttribute('aria-label','Edit '+event.title+' · '+eventTimeLabel(event,date)+' · '+event.calendarName);chip.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,chip,event.occurrenceKey));}
+    else if(!event.readOnly)chip.setAttribute('aria-hidden','true');
+    chip.title=event.title+(event.readOnly?' · '+event.calendarName+' · Read-only':'');
     chip.dataset.continuesBefore=String(continuesBefore);chip.dataset.continuesAfter=String(continuesAfter);
     chip.style.setProperty('--event-start',String(startColumn+1));chip.style.setProperty('--event-span',String(endColumn-startColumn+1));
     chip.style.setProperty('--event-lane',String(lane+2));color(chip,event.color);
     const dot=el('span','event-dot');color(dot,event.color);chip.append(dot);
     if(!event.allDay&&!event.multiDay)chip.append(el('span','event-time',event.startTime));
     chip.append(el('span','event-title',event.title));if(event.isRecurring)chip.append(el('span','event-repeat-mark','↻'));
-    if(drag&&onEditEvent&&data.status==='ready'&&Number.isSafeInteger(event.revision)){
+    if(drag&&editable&&data.status==='ready'&&Number.isSafeInteger(event.revision)){
       const modes=['move'];
       chip.append(dragHandle(doc,'move','drag-handle--move','Drag to move'));
       if(event.allDay&&!continuesBefore){modes.push('start');chip.append(dragHandle(doc,'start','drag-handle--left','Drag to resize start'));}
@@ -155,6 +156,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       }
       return item;
     });
+    for(const source of readOnly.calendars){const item=el('li','calendar-list-item feed-source');const dot=el('span','event-dot');color(dot,source.color);item.append(dot,el('span','calendar-list-name',source.name),el('span','feed-label','Read-only'));items.push(item);}
     list.replaceChildren(...items);restore?.focus({preventScroll:true});
     status.textContent=data.status==='error'?'Local calendars unavailable.':data.status==='loading'&&!items.length?'Loading calendars…':items.length?'':'No calendars yet.';
     status.hidden=!status.textContent;
@@ -173,8 +175,8 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     list.replaceChildren(...events.map(event=>{
       const item=el('li','day-event');const dot=el('span','event-dot');color(dot,event.color);dot.setAttribute('aria-hidden','true');
       const content=el('div','day-event-content');content.append(el('strong','day-event-title',event.title),
-        el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName+(event.isRecurring?' · Repeats':'')));
-      if(onEditEvent){
+        el('span','day-event-time',eventTimeLabel(event,date)),el('span','day-event-calendar',event.calendarName+(event.readOnly?' · Read-only':event.isRecurring?' · Repeats':'')));
+      if(onEditEvent&&!event.readOnly){
         const button=el('button','day-event-button');button.type='button';button.dataset.eventId=event.id;button.setAttribute('aria-label','Edit '+event.title+' · '+eventTimeLabel(event,date)+' · '+event.calendarName);
         button.append(dot,content,el('span','event-edit-indicator','›'));
         if(drag&&activeView==='month'&&data.status==='ready'&&Number.isSafeInteger(event.revision)){
@@ -183,7 +185,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
         }
         button.addEventListener('click',()=>onEditEvent(event.seriesId??event.id,button,event.occurrenceKey));item.append(button);
         if(previous===event.id)restore=button;
-      }else item.append(dot,content);
+      }else {if(event.readOnly)item.dataset.readOnly='true';item.append(dot,content);}
       return item;
     }));restore?.focus({preventScroll:true});
   }
@@ -316,6 +318,7 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     showDate(date){revealMonth();transition(selectDate(selection,date));},
     focusSelectedDate(){if(!mainGrid.hidden)buttonFor(mainGrid,selection.selectedDate)?.focus({preventScroll:true});else if(activeView==='year')buttonFor(yearGrid,selection.selectedDate)?.focus({preventScroll:true});else schedule.focusSelected();},
     setHiddenCalendars(ids){hiddenIds=new Set(ids);paint();},
+    setReadOnlySources(value){readOnly=value;paint();},
     get view(){return activeView;},
     setView(view){if(!['month','week','day','year'].includes(view)||view===activeView)return;const prior=queryKey();activeView=view;const changed=prior!==queryKey();if(changed)resetQuery();paint(null);if(changed&&repository)return reload();},
     tick(){const now=clock();if(todayInZone(getZone(),now)!==today||getZone()!==zone)return this.refresh();if(activeView==='week'||activeView==='day')schedule.tick(now);},

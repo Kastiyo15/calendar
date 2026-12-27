@@ -9,7 +9,7 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
   const $=id=>doc.getElementById(id);
   const el=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const today=()=>todayInZone(getZone(),clock());
-  let route=null,agendaStart=today(),generation=0;
+  let route=null,agendaStart=today(),generation=0,readOnly={events:[],calendars:[]};
   const state={agenda:{data:null,range:null,status:'',limit:PAGE_SIZE},search:{data:null,range:null,status:'',limit:PAGE_SIZE}};
   $('agenda-range').value='30';
   function defaultSearch(){const d=today();$('search-from').value=safeAdd(d,-90);$('search-to').value=safeAdd(d,275);}
@@ -25,11 +25,12 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
     }
     return dateRange($('search-from').value,$('search-to').value);
   }
-  function updateCalendarOptions(kind,calendars){
+  function updateCalendarOptions(kind,localCalendars){
+    const calendars=[...localCalendars,...readOnly.calendars];
     const select=$(kind+'-calendar'),previous=select.value;
     const option=el('option','','All calendars');option.value='';
     select.replaceChildren(option,...[...calendars].sort((a,b)=>a.name.localeCompare(b.name,'en-GB')).map(c=>{
-      const opt=el('option','',c.name+(getHiddenIds().includes(c.id)?' (hidden)':''));opt.value=c.id;return opt;
+      const opt=el('option','',c.name+(c.readOnly?' (read-only)':getHiddenIds().includes(c.id)?' (hidden)':''));opt.value=c.id;return opt;
     }));
     select.value=calendars.some(c=>c.id===previous)?previous:'';
   }
@@ -37,7 +38,7 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
     const s=state[kind],result=$(kind+'-results'),status=$(kind+'-status'),more=$(kind+'-more');
     const previous=result.contains(doc.activeElement)?doc.activeElement?.dataset:null;
     let restore=null;
-    const rows=s.data?filterEvents(s.data.events,settings(kind),s.range.startDate):[];
+    const rows=s.data?filterEvents([...s.data.events,...readOnly.events.filter(e=>e.startDate<s.range.endDateExclusive&&e.lastDate>=s.range.startDate)],settings(kind),s.range.startDate):[];
     const display=rows.slice(0,s.limit);
     const sections=[];let groupDate=null,list=null;
     for(const event of display){
@@ -47,15 +48,15 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
         const date=groupDate;dateButton.addEventListener('click',()=>onShowDate?.(date));
         group.append(dateButton);list=el('ul','event-list-rows');group.append(list);sections.push(group);
       }
-      const item=el('li','event-list-item'),button=el('button','event-list-row');button.type='button';button.dataset.listEvent=event.id;
+      const item=el('li','event-list-item'),button=el(event.readOnly?'div':'button','event-list-row');if(event.readOnly)button.dataset.readOnly='true';else{button.type='button';button.dataset.listEvent=event.id;}
       const when=el('span','event-list-time',listTimeLabel(event));
       const content=el('span','event-list-content');content.append(el('strong','event-list-title',event.title));
-      const meta=el('span','event-list-meta',event.calendarName+(event.isRecurring?' · Repeats':'')+(event.location?' · '+event.location:''));
+      const meta=el('span','event-list-meta',event.calendarName+(event.readOnly?' · Read-only':event.isRecurring?' · Repeats':'')+(event.location?' · '+event.location:''));
       content.append(meta);
       if(kind==='search'&&event.description)content.append(el('span','event-list-description',event.description));
       const dot=el('span','event-dot');dot.style.setProperty('--event-color',event.color);dot.setAttribute('aria-hidden','true');
       const arrow=el('span','event-list-arrow','›');arrow.setAttribute('aria-hidden','true');
-      button.append(when,dot,content,arrow);button.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,button,event.occurrenceKey));
+      button.append(when,dot,content);if(!event.readOnly){button.append(arrow);button.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,button,event.occurrenceKey));}
       if(previous?.listEvent===event.id)restore=button;
       item.append(button);list.append(item);
     }
@@ -103,6 +104,6 @@ export function createEventLists({doc=document,getRepository,getHiddenIds=()=>[]
   for(const id of ['search-from','search-to'])$(id).addEventListener('change',()=>void load('search'));
   setReady(false);
   return {setReady,activate(kind){route=state[kind]?kind:null;++generation;if(route)void load(route);},
-    refresh(){if(route)return load(route);},visibilityChanged(){if(route&&state[route].data){updateCalendarOptions(route,state[route].data.calendars);render(route);}},
+    refresh(){if(route)return load(route);},setReadOnlySources(value){readOnly=value;if(route&&state[route].data){updateCalendarOptions(route,state[route].data.calendars);render(route);}},visibilityChanged(){if(route&&state[route].data){updateCalendarOptions(route,state[route].data.calendars);render(route);}},
     defaultDate(kind){return kind==='agenda'?agendaStart:today();}};
 }

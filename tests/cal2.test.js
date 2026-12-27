@@ -15,7 +15,7 @@ const session='12345678-1234-4234-8234-123456789abc';
 test('public identity, capability flags, PWA scope and generated theme align',async()=>{
   const manifest=JSON.parse(await read('app.json')),pwa=JSON.parse(await read('manifest.webmanifest'));
   assert(validateManifest(manifest));assert.deepEqual(manifest,APP);
-  assert.equal(APP.id,'calendar');assert.equal(APP.version,'1.1.0');
+  assert.equal(APP.id,'calendar');assert.equal(APP.version,'1.2.0');
   assert.deepEqual(APP.capabilities,{embedded:true,viewerProtocol:true,offline:true,localWidgets:true});
   assert.deepEqual(APP.widgets,['agenda']);
   assert.equal(resolveEntry('https://example.test/calendar/',APP,'calendar'),'https://example.test/calendar/');

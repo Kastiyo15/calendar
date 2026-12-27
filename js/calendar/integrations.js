@@ -32,7 +32,8 @@ export function createIntegrations({storage=()=>globalThis.localStorage,locks=gl
       const remove=()=>{if(s.getItem(publisher.key)===null)return {ok:true};const r=publisher.remove();if(r.ok)onWidget(WIDGET);return r;};
       if(value===false){s.removeItem(WIDGET_PREF);s.removeItem(DETAIL_PREF);return remove();}
       if(value===true)s.setItem(WIDGET_PREF,'yes');
-      if(detail!==undefined){if(!widgetEnabled())return {ok:false,reason:'sharing-disabled'};if(detail)s.setItem(DETAIL_PREF,'yes');else {s.removeItem(DETAIL_PREF);const revoked=remove();if(!revoked.ok)return revoked;}}
+      let revokedPrior=null;
+      if(detail!==undefined){if(!widgetEnabled())return {ok:false,reason:'sharing-disabled'};if(detail)s.setItem(DETAIL_PREF,'yes');else {revokedPrior=readWidget(s,APP,WIDGET,{enabled:true,allowPrivate:true,now:clock()});s.removeItem(DETAIL_PREF);const revoked=remove();if(!revoked.ok)return revoked;}}
       if(!widgetEnabled())return remove();
       const repo=getRepository();if(!repo){remove();return {ok:false,reason:'storage-unavailable'};}
       try{
@@ -50,6 +51,11 @@ export function createIntegrations({storage=()=>globalThis.localStorage,locks=gl
             const stamp=Date.parse(prior.value.updatedAt)+1;
             snapshot.updatedAt=new Date(stamp).toISOString();snapshot.expiresAt=new Date(stamp+15*60000).toISOString();
           }
+        }
+        // MySpace may observe only the replacement, not the intermediate deletion.
+        if(revokedPrior?.ok&&Date.parse(snapshot.updatedAt)<=Date.parse(revokedPrior.value.updatedAt)){
+          const stamp=Date.parse(revokedPrior.value.updatedAt)+1;
+          snapshot.updatedAt=new Date(stamp).toISOString();snapshot.expiresAt=new Date(stamp+15*60000).toISOString();
         }
         const r=publisher.publish(snapshot,{enabled:true,allowPrivate:true,now:completed});
         if(r.ok&&!r.unchanged)onWidget(WIDGET);

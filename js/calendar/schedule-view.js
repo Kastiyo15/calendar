@@ -40,11 +40,11 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     if(onCreate&&!trigger.disabled)onCreate(date,slot,trigger);
   }
   function editButton(event,date,cls,key,label){
-    const node=button(cls,'Edit '+eventDetailLabel(event,date)+(label?' · '+label:''));
+    const node=event.readOnly?el('div',cls):button(cls,'Edit '+eventDetailLabel(event,date)+(label?' · '+label:''));
+    if(event.readOnly){node.dataset.readOnly='true';node.setAttribute('aria-label',eventDetailLabel(event,date)+' · Read-only');}
     node.title=eventDetailLabel(event,date)+(label?' · '+label:'');
     node.dataset.scheduleEventKey=key;node.dataset.eventId=event.id;color(node,event.color);
-    node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,node,event.occurrenceKey));
-    eventButtons.set(key,node);return node;
+    if(!event.readOnly){node.disabled=!onEdit;node.addEventListener('click',()=>onEdit?.(event.seriesId??event.id,node,event.occurrenceKey));eventButtons.set(key,node);}return node;
   }
   const geometry={scroll:scroller,hit(x,y,surface){
     if(root.hidden||!state||typeof scroller.getBoundingClientRect!=='function')return null;
@@ -81,7 +81,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     return null;
   }};
   function addDrag(node,segment,surface,zone){
-    if(!drag||!onEdit||!Number.isSafeInteger(segment.event.revision))return;
+    if(!drag||!onEdit||segment.event.readOnly||!Number.isSafeInteger(segment.event.revision))return;
     const modes=['move'];
     const add=(mode,cls,label)=>{modes.push(mode);node.append(dragHandle(doc,mode,cls,label));};
     node.append(dragHandle(doc,'move','drag-handle--move','Drag to move'));

@@ -593,3 +593,10 @@ body[data-calendar-dragging="true"],body[data-calendar-dragging="true"] *{cursor
 
 @media(max-width:420px){.view-switch .ms-button{padding-inline:5px}}
 @media(prefers-reduced-motion:reduce){.year-day:active,.year-month-heading:active{scale:1}}
+
+/* CAL-16 read-only events are visually distinct from editable local events. */
+.feed-label{font-size:10px;color:var(--cal-muted);white-space:nowrap}
+:is(.month-event,.schedule-all-event,.schedule-event)[data-read-only="true"]{cursor:default;border:1px dashed var(--event-color,var(--cal-border));pointer-events:none}
+.event-list-row[data-read-only="true"]{cursor:default}
+.event-list-row[data-read-only="true"]:hover{background:transparent}
+.day-event[data-read-only="true"]{padding-inline:3px}

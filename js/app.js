@@ -14,6 +14,7 @@ import {createBackupControls} from './calendar/backup-controller.js';
 import {createIntegrations,bindIntegrations} from './calendar/integrations.js';
 import {createEventLists} from './calendar/list-controller.js';
 import { createVisibilityStore } from './calendar/visibility.js';
+import {bindFeeds} from './calendar/event-feeds.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -88,6 +89,7 @@ const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:(
 eventLists=createEventLists({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,
   onEdit:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
   onShowDate:date=>{monthController.showDate(date);monthController.focusSelectedDate();}});
+bindFeeds({onChange:value=>{monthController.setReadOnlySources(value);eventLists.setReadOnlySources(value);}});
 const managementButtons=['new-event','day-new-event','sidebar-new-calendar','settings-new-calendar'];
 function setManagementReady(ready){void backupControls?.refresh();for(const id of managementButtons)$(id).disabled=!ready;eventLists.setReady(ready);}
 for(const id of ['new-event','day-new-event'])$(id).addEventListener('click',()=>void editors.openEvent({date:['agenda','search'].includes(app.dataset.route)?eventLists.defaultDate(app.dataset.route):monthController.selection.selectedDate,trigger:$(id)}));
