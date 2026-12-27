@@ -2,6 +2,7 @@ import { bindDialog } from '../../vendor/dashboard-core-1.0.0/js/ui/dialog.js';
 import {slotDefaults} from './schedule-model.js';
 import {newReminder,reminderLabel} from './reminder-model.js';
 import {newId} from '../data/model.js';
+import {createTemplates,templateFromForm,applyTemplate} from './templates.js';
 import {originalKey,remainingRule} from '../data/recurrence.js';
 import {isAnnualPreset} from './repeat-model.js';
 import { browserTimeZone } from '../data/dates.js';
@@ -11,7 +12,7 @@ import {
 } from './editor-model.js';
 
 export const EDITOR_IDS=[
-  'event-dialog','event-dialog-title','event-close','event-form','event-fields','event-scope-field','event-scope','event-scope-note','event-repeat-fields','event-repeat','event-repeat-custom','event-repeat-settings','event-repeat-interval','event-repeat-unit','event-repeat-weekly','event-repeat-days','event-repeat-monthly-field','event-repeat-monthly','event-repeat-end','event-repeat-count-field','event-repeat-count','event-repeat-until-field','event-repeat-until','event-repeat-policy','event-repeat-custom-note','event-title','event-calendar','event-all-day',
+  'event-template-panel','event-template','event-template-apply','event-template-remove','event-template-save','event-template-status','event-dialog','event-dialog-title','event-close','event-form','event-fields','event-scope-field','event-scope','event-scope-note','event-repeat-fields','event-repeat','event-repeat-custom','event-repeat-settings','event-repeat-interval','event-repeat-unit','event-repeat-weekly','event-repeat-days','event-repeat-monthly-field','event-repeat-monthly','event-repeat-end','event-repeat-count-field','event-repeat-count','event-repeat-until-field','event-repeat-until','event-repeat-policy','event-repeat-custom-note','event-title','event-calendar','event-all-day',
   'event-start-date','event-end-date','event-start-time','event-end-time','event-end-label','event-zone-fields','event-zone','event-zones',
   'event-reminder-list','event-reminder-minutes','event-reminder-add','event-start-fold-field','event-end-fold-field','event-start-fold','event-end-fold','event-location','event-description','event-error',
   'event-confirm','event-confirm-title','event-confirm-message','event-confirm-cancel','event-confirm-accept','event-delete','event-save',
@@ -19,7 +20,7 @@ export const EDITOR_IDS=[
   'calendar-color-presets','calendar-color','calendar-color-value','calendar-description','calendar-error','calendar-confirm',
   'calendar-confirm-title','calendar-confirm-message','calendar-confirm-cancel','calendar-confirm-accept','calendar-delete','calendar-save'
 ];
-export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],getDefaultReminder=()=>null,onMutation=()=>{},notify=()=>{},focusFallback=()=>{},getZone=browserTimeZone,bind=bindDialog}={}){
+export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],getDefaultReminder=()=>null,onMutation=()=>{},notify=()=>{},focusFallback=()=>{},getZone=browserTimeZone,bind=bindDialog,templates=createTemplates()}={}){
   const $=id=>doc.getElementById(id);
   const controllers=Object.fromEntries(['event','calendar'].map(kind=>[kind,bind($(kind+'-dialog'),{heading:$(kind+'-dialog-title'),backdrop:false})]));
   let active=null,opening=false;
@@ -149,6 +150,48 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],ge
     set('event-zone',form.timeZone);set('event-start-fold',form.startDisambiguation);set('event-end-fold',form.endDisambiguation);
     active.lastAllDay=form.allDay;syncTiming(true);populateRepeat(form);
   }
+  let templateBusy=false,deleteTemplateId=null;
+  const templateStatus=text=>{$('event-template-status').textContent=text;};
+  const templateAllowed=()=>active?.kind==='event'&&!active.original&&!active.busy&&!active.confirmKind&&!templateBusy;
+  function templateButtons(){
+    const selected=!!value('event-template');$('event-template-apply').disabled=!selected||templateBusy;
+    $('event-template-remove').disabled=!selected||templateBusy;$('event-template-save').disabled=templateBusy;
+  }
+  function resetTemplateDelete(){deleteTemplateId=null;$('event-template-remove').textContent='Delete template';}
+  function paintTemplates(selected=''){
+    const result=templates.read(),select=$('event-template');
+    const items=result.ok?result.value:[];
+    const placeholder=el('option','Choose a template');placeholder.value='';
+    select.replaceChildren(placeholder,...items.map(t=>{const opt=el('option',t.title);opt.value=t.id;return opt;}));
+    set('event-template',items.some(t=>t.id===selected)?selected:'');templateButtons();
+    if(!result.ok){templateStatus('Saved templates could not be read ('+result.reason+').');$('event-template-save').disabled=true;}
+  }
+  $('event-template').addEventListener('change',()=>{resetTemplateDelete();templateButtons();templateStatus('');});
+  $('event-template-apply').addEventListener('click',()=>{
+    if(!templateAllowed())return;
+    try{
+      const result=templates.read(),t=result.ok&&result.value.find(x=>x.id===value('event-template'));
+      if(!t)throw Error('Template no longer available. Reopen the editor.');
+      const form=applyTemplate(readEvent(),t);populateEvent(form,active.calendars);
+      set('event-template',t.id);resetTemplateDelete();templateStatus('Template applied to the draft. Review the event before saving.');
+    }catch(e){templateStatus(message(e));}
+  });
+  async function changeTemplate(remove){
+    if(!templateAllowed())return;
+    const session=active,id=value('event-template');
+    if(remove&&deleteTemplateId!==id){if(!id)return;deleteTemplateId=id;$('event-template-remove').textContent='Confirm delete';templateStatus('Click Confirm delete to remove this template only.');return;}
+    let draft;
+    try{if(!remove)draft=templateFromForm(readEvent());}catch(e){templateStatus(message(e));return;}
+    resetTemplateDelete();templateBusy=true;templateButtons();
+    let result;
+    try{result=remove?await templates.remove(id):await templates.add(draft);}catch{result={ok:false,reason:'storage-unavailable'};}
+    templateBusy=false;
+    if(active!==session){if(active?.kind==='event'&&!active.original)paintTemplates();return;}
+    paintTemplates(remove?'':draft?.id);
+    templateStatus(result.ok?(remove?'Template removed. Events are unchanged.':'Template saved. Save the event separately if needed.'):'Template not changed ('+result.reason+'). Limit: 12 templates.');
+  }
+  $('event-template-save').addEventListener('click',()=>void changeTemplate(false));
+  $('event-template-remove').addEventListener('click',()=>void changeTemplate(true));
   const presetButtons=CALENDAR_COLORS.map(preset=>{
     const button=el('button');button.type='button';button.className='color-preset';button.style.setProperty('--event-color',preset.value);
     button.setAttribute('aria-label',preset.name);button.title=preset.name;
@@ -178,6 +221,7 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],ge
       if(options?.length>=3)options[1].disabled=!!extras.context&&extras.context.info.key===originalKey(extras.context.series);
       if(extras.context)scopeNote(active);
       populateEvent(form,extras.calendars);
+      $('event-template-panel').hidden=!!original;$('event-template-panel').open=false;resetTemplateDelete();templateStatus('');if(!original)paintTemplates();
     }else populateCalendar(form,!!extras.continuation);
     active.initial=JSON.stringify(read());
     controllers[kind].open(trigger);

@@ -23,8 +23,8 @@ const events=[
   timed(travel,'Overnight journey','2026-12-19T22:30','2026-12-20T02:00'),
   timed(work,'International call','2026-12-21T09:00','2026-12-21T10:00','America/New_York')
 ];
-const controller=createMonthController({clock:()=>new Date('2026-12-15T12:00:00.000Z'),getZone:()=> 'Europe/London'});
-void controller.setRepository({queryDateWindow:async()=>({calendars:[work,personal,travel],events})});
+const controller=createMonthController({clock:()=>new Date('2026-12-15T12:00:00.000Z'),getZone:()=> 'Europe/London',onOpenMonth:()=>document.querySelector('[data-view-target=month]').click()});
+void controller.setRepository({queryDateWindow:async()=>({calendars:[work,personal,travel],events,revision:1})});
 
 for(const button of document.querySelectorAll('[data-view-target]'))button.addEventListener('click',()=>{
   const view=button.dataset.viewTarget;

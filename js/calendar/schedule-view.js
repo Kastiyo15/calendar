@@ -91,7 +91,7 @@ export function createScheduleView({doc,root,scroller,status,onSelect,onCreate,o
     drag.bind(node,segment.event,{surface,geometry,zone,modes});
   }
   function paint({view,selectedDate,today,zone,events,dataStatus,error,recurringPending,ready,now}){
-    root.hidden=view==='month';if(root.hidden){paintKey=null;return;}
+    root.hidden=view==='month'||view==='year';if(root.hidden){paintKey=null;return;}
     const days=scheduleDays(view,selectedDate),key=view+'|'+days[0].date+'|'+zone;
     const changed=key!==paintKey,selectionChanged=state?.selectedDate!==selectedDate,old=doc.activeElement?.dataset??{},hadFocus=scroller.contains(doc.activeElement);
     const scrollX=scroller.scrollLeft??0,scrollY=scroller.scrollTop??0;

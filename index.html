@@ -80,11 +80,13 @@
               <button class="ms-button" type="button" data-view-target="month" aria-pressed="true">Month</button>
               <button class="ms-button" type="button" data-view-target="week" aria-pressed="false">Week</button>
               <button class="ms-button" type="button" data-view-target="day" aria-pressed="false">Day</button>
+              <button class="ms-button" type="button" data-view-target="year" aria-pressed="false">Year</button>
             </div>
           </div>
           <div class="calendar-layout">
             <section class="calendar-surface" aria-label="Calendar view">
               <div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div>
+              <div id="year-view" class="year-view" hidden><p id="year-status" class="timeline-status" role="status" hidden></p><div id="year-grid" class="year-grid" aria-label="Months in selected year"></div></div>
               <div id="timeline-view" class="timeline-view" hidden>
                 <p id="timeline-status" class="timeline-status" role="status" hidden></p>
                 <div id="timeline-scroll" class="timeline-scroll" role="region" aria-label="Hourly schedule"></div>
@@ -126,6 +128,14 @@
         <section id="settings-page" class="page settings-page" aria-label="Settings" hidden>
           <div class="section-heading"><h2>Preferences</h2></div>
           <section class="settings-section"><h3>Appearance</h3><div class="setting-row"><div><strong id="theme-name">Slate &amp; Ember</strong><p class="muted">Current theme</p></div><div class="swatches" aria-label="Theme palette"><span class="swatch bg"></span><span class="swatch surface"></span><span class="swatch accent"></span><span class="swatch secondary"></span><span class="swatch text"></span><span class="swatch muted-swatch"></span></div></div><div class="setting-row"><div><strong>Desktop sidebar</strong><p class="muted">Collapse to a compact navigation rail.</p></div><button id="sidebar-setting" class="ms-button" type="button" aria-pressed="false">Collapse</button></div><p class="muted setting-status" id="preferences-status" role="status"></p></section>
+          <section class="settings-section"><h3>Calendar display</h3>
+            <label class="setting-row"><span>Default view on launch</span><select id="display-default" class="ms-input settings-select"><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option><option value="year">Year</option></select></label>
+            <label class="setting-row"><span>Shade weekends in month and year views</span><input type="checkbox" id="display-weekends"></label>
+            <label class="setting-row"><span>Show event times in month view</span><input type="checkbox" id="display-month-times"></label>
+            <label class="setting-row"><span>Compact desktop month view</span><input type="checkbox" id="display-compact"></label>
+            <label class="setting-row"><span><strong>Swipe to navigate</strong><span class="setting-description muted">Swipe horizontally across dates in Month or Year. Vertical scrolling and event dragging are unchanged.</span></span><input type="checkbox" id="display-swipe"></label>
+            <p id="display-status" class="muted setting-status" role="status"></p>
+          </section>
           <section class="settings-section" id="calendar-settings"><div class="settings-section-heading"><h3>Calendars</h3><button class="ms-button" id="settings-new-calendar" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New calendar</button></div><ul id="settings-calendar-list" class="settings-calendar-list"></ul><p id="settings-calendar-status" class="muted" role="status">Opening local calendars…</p></section>
           <section class="settings-section"><h3>General</h3><div class="setting-row"><div><strong>Region</strong><p class="muted">Calendar display conventions.</p></div><span class="muted">United Kingdom</span></div><div class="setting-row"><span>Week starts</span><span class="muted">Monday</span></div><div class="setting-row"><span>Time format</span><span class="muted">24-hour</span></div></section>
           <section class="settings-section"><h3>Reminders</h3>
@@ -147,6 +157,7 @@
           </section>
           <section class="settings-section"><h3>MySpace integrations</h3>
             <label class="setting-row"><span><strong>Agenda widget</strong><span class="setting-description muted">Share event counts for today, tomorrow and the next 7 days on this device. No titles or locations.</span></span><input type="checkbox" id="widget-sharing"></label>
+            <label class="setting-row"><span><strong>Agenda activity detail</strong><span class="setting-description muted">Also share how many of the next 7 days contain visible events. Requires the Agenda widget.</span></span><input type="checkbox" id="widget-detail" disabled></label>
             <label class="setting-row"><span><strong>Backup &amp; sync status</strong><span class="setting-description muted">Share recovery availability and the last export request with the MySpace INF-7 overview.</span></span><input type="checkbox" id="recovery-sharing"></label>
             <p class="muted">Register Calendar in MySpace using its same-origin app URL. Sharing is off by default; no cloud sync or event records are shared.</p><p id="integration-status" class="setting-status muted" role="status"></p>
           </section>
@@ -170,6 +181,11 @@
       <div class="ms-dialog-body editor-body">
         <fieldset class="editor-fields" id="event-fields">
           <div id="event-scope-field" hidden><label class="editor-field"><span>Edit recurring event</span><select id="event-scope" class="ms-input"><option value="occurrence">This event only</option><option value="following">This and following events</option><option value="series">Entire series</option></select></label><p id="event-scope-note" class="editor-hint"></p></div>
+          <details class="event-templates ms-accordion" id="event-template-panel"><summary>Event templates</summary><div class="ms-accordion-body template-body">
+            <label class="editor-field"><span>Saved templates</span><select class="ms-input" id="event-template"><option value="">Choose a template</option></select></label>
+            <div class="template-actions"><button type="button" class="ms-button" id="event-template-apply">Apply</button><button type="button" class="ms-button" id="event-template-remove">Delete template</button><button type="button" class="ms-button" id="event-template-save">Save draft as template</button></div>
+            <p class="editor-hint">Templates reuse details, times and reminders, not dates, calendar or repeat rules. Applying replaces these draft fields and clears the draft repeat rule. Templates stay on this device and are not included in event backups.</p><p class="editor-hint" id="event-template-status" role="status"></p>
+          </div></details>
           <label class="editor-field"><span>Title</span><input class="ms-input" id="event-title" type="text" maxlength="240" required placeholder="Event title"></label>
           <label class="editor-field"><span>Calendar</span><select class="ms-input" id="event-calendar" required></select></label>
           <label class="editor-toggle"><span>All-day event</span><input type="checkbox" id="event-all-day"></label>

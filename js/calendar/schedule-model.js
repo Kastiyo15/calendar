@@ -12,10 +12,11 @@ export function scheduleDays(view,date){
   return Array.from({length:view==='week'?7:1},(_,i)=>({date:addCivilDays(start,i)}));
 }
 export function moveView(selection,view,direction){
-  if(view==='month')return moveMonth(selection,direction);
+  if(view==='month'||view==='year')return moveMonth(selection,direction*(view==='year'?12:1));
   try{return selectDate(selection,addCivilDays(selection.selectedDate,direction*(view==='week'?7:1)));}catch{return selection;}
 }
 export function viewHeading(view,selection){
+  if(view==='year')return selection.month.slice(0,4);
   if(view==='month')return formatCivilDate(selection.month,{month:'long',year:'numeric'});
   if(view==='day')return formatCivilDate(selection.selectedDate,{weekday:'long',day:'numeric',month:'short',year:'numeric'});
   const days=scheduleDays(view,selection.selectedDate),a=days[0].date,b=days.at(-1).date;

@@ -64,6 +64,28 @@ try{
   await page.locator('#event-title').fill('Release all-day');
   await page.locator('#event-all-day').check();
   await saveEvent(page);await eventRow(page,'Release all-day').waitFor();
+  // CAL-14: a year uses the selected date, not a separate date state.
+  await page.locator('[data-view-target="year"]').click();
+  await page.waitForFunction(date=>document.querySelector('#year-grid [data-date="'+date+'"]')?.dataset.count==='1',today);
+  assert.equal(await page.locator('.year-month').count(),12);
+  const year=Number(today.slice(0,4));
+  await page.locator('#next-month').click();assert.equal(await page.locator('#month-title').textContent(),String(year+1));
+  await page.locator('#previous-month').click();await page.waitForFunction(date=>document.querySelector('#year-grid [data-date="'+date+'"]')?.dataset.count==='1',today);
+  await page.locator('#year-grid [data-date="'+today+'"]').click();
+  assert.equal(await page.locator('#app').getAttribute('data-view'),'month');
+  await eventRow(page,'Release all-day').waitFor();
+  // CAL-15: explicitly save a template from a draft and reuse it without saving an event.
+  await page.locator('#new-event').click();await page.locator('#event-dialog[open]').waitFor();
+  await page.locator('#event-title').fill('Reusable appointment');
+  await page.locator('#event-template-panel summary').click();
+  await page.locator('#event-template-save').click();await text(page,'#event-template-status',/Template saved/);
+  await page.locator('#event-close').click();await page.locator('#event-confirm-accept').click();await closed(page,'event');
+  await page.locator('#new-event').click();await page.locator('#event-dialog[open]').waitFor();
+  await page.locator('#event-template-panel summary').click();
+  await page.locator('#event-template').selectOption({label:'Reusable appointment'});
+  await page.locator('#event-template-apply').click();assert.equal(await page.locator('#event-title').inputValue(),'Reusable appointment');
+  await page.locator('#event-template-remove').click();await page.locator('#event-template-remove').click();await text(page,'#event-template-status',/Template removed/);
+  await page.locator('#event-close').click();await page.locator('#event-confirm-accept').click();await closed(page,'event');
   // Keyboard date navigation and month grid ownership.
   const selected=page.locator('#month-grid [data-date="'+today+'"]');await selected.focus();
   await page.keyboard.press('ArrowRight');assert.notEqual(await page.locator('#month-grid [tabindex="0"]').getAttribute('data-date'),today);
@@ -95,6 +117,11 @@ try{
   await route(page,'settings');assert.equal(await stored(page,snapshotKey),null);assert.equal(await stored(page,recoveryKey),null);
   await page.locator('#widget-sharing').check();await until(async()=>!!(await stored(page,snapshotKey)),'widget published');
   assert.equal((await stored(page,snapshotKey)).content.headline.value,'2');assert(!JSON.stringify(await stored(page,snapshotKey)).includes('Release'));
+  assert.equal((await stored(page,snapshotKey)).content.stats.length,2);
+  await page.locator('#widget-detail').check();await until(async()=>(await stored(page,snapshotKey))?.content.stats.length===3,'optional detail published');
+  await page.locator('#widget-detail').uncheck();await until(async()=>(await stored(page,snapshotKey))?.content.stats.length===2,'optional detail revoked');
+  await page.locator('#display-compact').check();await until(async()=>await page.locator('#app').getAttribute('data-compact-month')==='true','compact setting applied');
+  await page.locator('#display-compact').uncheck();await until(async()=>await page.locator('#app').getAttribute('data-compact-month')==='false','compact setting restored');
   await page.locator('#recovery-sharing').check();await until(async()=>!!(await stored(page,recoveryKey)),'recovery report');
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#backup-export').click()]);
   const backup=await readFile(await download.path());assert(backup.toString().includes('Release updated'));
@@ -117,7 +144,7 @@ try{
     for(const name of ['calendar','agenda','search','settings']){
       await route(page,name);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Page overflow at '+width+'px: '+name);
     }
-    await route(page,'calendar');await page.locator('#new-event').click();await page.locator('#event-dialog[open]').waitFor();
+    await route(page,'calendar');await page.locator('[data-view-target="year"]').click();await page.locator('.year-month').first().waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Year overflow at '+width+'px');await page.locator('[data-view-target="month"]').click();await page.locator('#new-event').click();await page.locator('#event-dialog[open]').waitFor();
     const b=await page.locator('#event-dialog').boundingBox();assert(b&&b.x>=-1&&b.x+b.width<=width+1,'Editor fits viewport');
     await page.locator('#event-close').click();await closed(page,'event');
   }

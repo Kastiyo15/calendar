@@ -2,6 +2,7 @@ import { APP } from './config.js';
 import { connectViewer } from './viewer.js';
 import { createToast } from '../vendor/dashboard-core-1.0.0/js/ui/toast.js';
 import { createPreferences } from './preferences.js';
+import {bindDisplay,VIEWS,DISPLAY_DEFAULTS} from './calendar/display-preferences.js';
 import { openCalendarRepository } from './data/storage.js';
 import { todayInZone,formatCivilDate,browserTimeZone,civilDateInZone,addCivilDays } from './data/dates.js';
 import { createMonthController } from './calendar/month-controller.js';
@@ -18,7 +19,8 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const toast=createToast($('toast'));
 const routes = ['calendar','agenda','search','settings'];
-const views = ['month','week','day'];
+const views = VIEWS;
+let display=DISPLAY_DEFAULTS;
 let eventLists=null,calendarDrag=null,reminders=null,backupControls=null,integrations=null;
 
 function setRoute(route, trigger) {
@@ -76,7 +78,7 @@ const monthController=createMonthController({revealMonth:()=>{
   if(app.dataset.route!=='calendar')setRoute('calendar');
 },onEditEvent:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
 onCreateEvent:(date,slot,trigger)=>void editors.openEvent({date,slot,trigger}),onShowAgenda:()=>$('day-panel')?.scrollIntoView?.({block:'nearest'}),
-onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility,drag:calendarDrag});
+onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility,onOpenMonth:()=>{setView('month');monthController.focusSelectedDate();},swipeEnabled:()=>display.swipeNavigation&&!editors.isOpen,drag:calendarDrag});
 const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,getDefaultReminder:()=>reminders?.getDefaultReminder()??null,
   notify:message=>toast.show(message),onMutation:handleMutation,focusFallback:kind=>{
     if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
@@ -210,6 +212,13 @@ $('sidebar-toggle').addEventListener('click',toggleSidebar);
 $('sidebar-setting').addEventListener('click',toggleSidebar);
 window.addEventListener('storage',e=>{if(e.key===prefs.key||e.key===null)loadPreferences();});
 loadPreferences();
+let initialDisplay=true;
+bindDisplay({onChange:value=>{
+  display=value;
+  app.dataset.weekendShading=String(value.weekendShading);app.dataset.monthTimes=String(value.monthTimes);
+  app.dataset.compactMonth=String(value.compactMonth);app.dataset.swipeNavigation=String(value.swipeNavigation);
+  if(initialDisplay){initialDisplay=false;setView(value.defaultView);}
+}});
 const viewer=connectViewer({onReady:()=>void integrations?.refresh(),routes,onNavigate:route=>{if(!editors.isOpen)setRoute(route);}});
 reminders=createReminders({getRepository:()=>calendarRepository,notify:m=>toast.show(m),openEvent:(event,trigger)=>void editors.openEvent({id:event.seriesId??event.id,occurrenceKey:event.occurrenceKey,trigger})});
 integrations=createIntegrations({getRepository:()=>calendarRepository,getHiddenIds:()=>{

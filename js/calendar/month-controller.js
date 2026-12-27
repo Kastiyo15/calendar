@@ -7,13 +7,16 @@ import {
 import {containsPoint,dragHandle} from './drag-controller.js';
 import {createScheduleView} from './schedule-view.js';
 import {viewHeading,moveView} from './schedule-model.js';
+import {yearMonths,yearRange} from './year-model.js';
+import {readEventRange} from './list-model.js';
+import {bindSwipeNavigation} from './swipe-navigation.js';
 
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown']);
 const safeColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:null;
-export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null,drag=null}={}){
+export function createMonthController({doc=document,clock=()=>new Date(),getZone=browserTimeZone,revealMonth=()=>{},onEditEvent=null,onToggleCalendar=null,onEditCalendar=null,onCreateEvent=null,onShowAgenda=null,onOpenMonth=null,swipeEnabled=()=>true,drag=null}={}){
   const $=id=>doc.getElementById(id);
-  const mainGrid=$('month-grid'),miniGrid=$('mini-grid');
+  const mainGrid=$('month-grid'),miniGrid=$('mini-grid'),yearGrid=$('year-grid'),yearStatus=$('year-status'),yearView=$('year-view');
   const el=(tag,className,text)=>{
     const node=doc.createElement(tag);
     if(className)node.className=className;
@@ -43,11 +46,11 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       onCreateEvent(date,slot,trigger);
     }:null,
     onEdit:onEditEvent,drag});
-  const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:null;
+  const focusedRoot=()=>mainGrid.contains(doc.activeElement)?mainGrid:miniGrid.contains(doc.activeElement)?miniGrid:yearGrid.contains(doc.activeElement)?yearGrid:null;
   const labelCache=new Map();
   const labelDate=date=>{
     if(labelCache.has(date))return labelCache.get(date);
-    if(labelCache.size>=180)labelCache.delete(labelCache.keys().next().value);
+    if(labelCache.size>=500)labelCache.delete(labelCache.keys().next().value);
     const label=formatCivilDate(date,{weekday:'long',day:'numeric',month:'long',year:'numeric'});labelCache.set(date,label);return label;
   };
 
@@ -184,6 +187,35 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
       return item;
     }));restore?.focus({preventScroll:true});
   }
+  function paintYear(events){
+    const parts=yearMonths(selection.selectedDate,events).map(m=>{
+      const card=el('section','year-month'),heading=el('button','year-month-heading');
+      heading.type='button';heading.append(el('strong','',formatCivilDate(m.month,{month:'long'})));
+      if(data.status==='ready')heading.append(el('span','year-count',m.count+' '+(m.count===1?'event':'events')));
+      heading.setAttribute('aria-label','Open '+formatCivilDate(m.month,{month:'long',year:'numeric'})+(data.status==='ready'?', '+m.count+' events':''));
+      heading.addEventListener('click',()=>{transition(moveMonth(selection,Number(m.month.slice(5,7))-Number(selection.month.slice(5,7))));onOpenMonth?.();});
+      const days=el('div','year-days');
+      for(const name of weekdays){const h=el('span','year-weekday',name[0]);h.setAttribute('aria-label',name);days.append(h);}
+      for(const day of m.weeks.flat()){
+        if(!day.inMonth){days.append(el('span','year-blank'));continue;}
+        const count=m.counts.get(day.date)??0,button=el('button','year-day',String(day.day));
+        button.type='button';button.dataset.date=day.date;button.dataset.weekend=String(day.weekend);button.dataset.count=String(Math.min(count,3));
+        button.tabIndex=day.date===selection.selectedDate?0:-1;
+        button.setAttribute('aria-pressed',String(day.date===selection.selectedDate));
+        if(day.date===today)button.setAttribute('aria-current','date');
+        button.setAttribute('aria-label',labelDate(day.date)+(data.status==='ready'?', '+count+' '+(count===1?'event':'events'):''));
+        days.append(button);
+      }
+      card.append(heading,days);return card;
+    });
+    yearGrid.replaceChildren(...parts);
+    yearStatus.textContent=data.status==='loading'?'Loading yearly events…':data.status==='error'?data.error:'';
+    yearStatus.hidden=!yearStatus.textContent;
+  }
+  const queryKey=()=>activeView==='year'?'year:'+selection.month.slice(0,4):selection.month;
+  function resetQuery(){
+    requestId++;data={status:storageError?'error':'loading',events:[],calendars:data.calendars,recurringPending:false,error:storageError||''};
+  }
   function paint(focusRoot=focusedRoot()){
     drag?.cancel('Calendar view changed. Scheduling change cancelled.');
     $('month-title').textContent=viewHeading(activeView,selection);
@@ -196,38 +228,44 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     $('mini-prev').disabled=!canMoveMonth(selection,-1);
     $('mini-next').disabled=!canMoveMonth(selection,1);
     $('today-button').dataset.active=String(selection.selectedDate===today);
-    mainGrid.hidden=!monthActive;
+    mainGrid.hidden=!monthActive;yearView.hidden=activeView!=='year';
     const shown=visibleEvents();
     const byDate=new Map(grid.weeks.flatMap(week=>week.map(day=>[day.date,eventsOnDate(shown,day.date)])));
     if(monthActive)paintGrid(mainGrid,false,byDate);
+    if(activeView==='year')paintYear(shown);
     paintGrid(miniGrid,true,byDate);paintAgenda();paintCalendars();
     schedule.paint({view:activeView,selectedDate:selection.selectedDate,today,zone,events:shown,dataStatus:data.status,error:data.error,recurringPending:data.recurringPending,ready:!!repository&&!!onCreateEvent,now:clock()});
-    if(focusRoot&&!focusRoot.hidden)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:true});
+    if(focusRoot&&!focusRoot.hidden&&(focusRoot!==yearGrid||activeView==='year'))buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:focusRoot!==yearGrid});
   }
   async function reload(){
-    const id=++requestId,month=selection.month,viewZone=zone,viewGrid=grid,target=repository;
+    const id=++requestId,key=queryKey(),viewZone=zone,viewGrid=grid,target=repository;
     if(!target)return;
     try{
+      if(activeView==='year'){
+        const result=await readEventRange(target,yearRange(selection.selectedDate),viewZone,()=>id===requestId);
+        if(!result||id!==requestId||target!==repository||key!==queryKey()||viewZone!==zone)return;
+        data={status:'ready',events:result.events,calendars:result.calendars,recurringPending:false,error:''};paint();return;
+      }
       const result=await target.queryDateWindow(gridQuery(viewGrid));
-      if(id!==requestId||target!==repository||month!==selection.month||viewZone!==zone)return;
+      if(id!==requestId||target!==repository||key!==queryKey()||viewZone!==zone)return;
       const projection=projectEvents(result.events,result.calendars,viewGrid,viewZone,result.exceptions??[]);
       data={status:'ready',events:projection.events,calendars:result.calendars,recurringPending:projection.recurringPending,error:''};
       paint();
     }catch(e){
-      if(id!==requestId||target!==repository||month!==selection.month||viewZone!==zone)return;
+      if(id!==requestId||target!==repository||key!==queryKey()||viewZone!==zone)return;
       data={status:'error',events:[],calendars:[],recurringPending:false,error:e.message||'Could not read Calendar events.'};
       paint();
     }
   }
   function transition(next,focusRoot=null){
-    if(next===selection){if(focusRoot)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:true});return;}
-    const changed=next.month!==selection.month;selection=next;
+    if(next===selection){if(focusRoot)buttonFor(focusRoot,selection.selectedDate)?.focus({preventScroll:focusRoot!==yearGrid});return;}
+    const prior=queryKey(),changed=next.month!==selection.month;selection=next;
     if(changed){
-      grid=monthGrid(selection.month);requestId++;
-      data={status:storageError?'error':'loading',events:[],calendars:data.calendars,recurringPending:false,error:storageError||''};
+      grid=monthGrid(selection.month);
     }
+    const queryChanged=prior!==queryKey();if(queryChanged)resetQuery();
     paint(focusRoot);
-    if(changed&&repository)void reload();
+    if(queryChanged&&repository)void reload();
   }
   function step(amount,fromMini=false){
     if(fromMini)revealMonth();
@@ -249,6 +287,15 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     });
   }
   handleGrid(mainGrid,false);handleGrid(miniGrid,true);
+  yearGrid.addEventListener('click',e=>{
+    const button=e.target.closest?.('[data-date]');if(!button||!yearGrid.contains(button))return;
+    transition(selectDate(selection,button.dataset.date));onOpenMonth?.();
+  });
+  yearGrid.addEventListener('keydown',e=>{
+    const button=e.target.closest?.('[data-date]');if(!button||!keys.has(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    e.preventDefault();transition(e.key==='PageUp'||e.key==='PageDown'?moveView(selection,'year',e.key==='PageUp'?-1:1):moveSelection(selection,e.key),yearGrid);
+  });
+  for(const root of [mainGrid,yearGrid])bindSwipeNavigation(root,{enabled:()=>swipeEnabled()&&(activeView==='month'?root===mainGrid:activeView==='year'&&root===yearGrid),onNavigate:amount=>step(amount)});
   $('previous-month').addEventListener('click',()=>step(-1));$('next-month').addEventListener('click',()=>step(1));
   $('mini-prev').addEventListener('click',()=>step(-1,true));$('mini-next').addEventListener('click',()=>step(1,true));
   function updateClock(){
@@ -259,19 +306,19 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     return {zoneChanged,todayChanged,wasToday};
   }
   $('today-button').addEventListener('click',()=>{
-    const previousMonth=selection.month,{zoneChanged}=updateClock();
+    const previousKey=queryKey(),{zoneChanged}=updateClock();
     revealMonth();transition(createMonthSelection(today));schedule.jumpToNow?.(clock());
-    if(zoneChanged&&previousMonth===selection.month&&repository)void reload();
+    if(zoneChanged&&previousKey===queryKey()&&repository)void reload();
   });
   paint(null);
   return Object.freeze({
     get selection(){return {...selection};},
     showDate(date){revealMonth();transition(selectDate(selection,date));},
-    focusSelectedDate(){if(!mainGrid.hidden)buttonFor(mainGrid,selection.selectedDate)?.focus({preventScroll:true});else schedule.focusSelected();},
+    focusSelectedDate(){if(!mainGrid.hidden)buttonFor(mainGrid,selection.selectedDate)?.focus({preventScroll:true});else if(activeView==='year')buttonFor(yearGrid,selection.selectedDate)?.focus({preventScroll:true});else schedule.focusSelected();},
     setHiddenCalendars(ids){hiddenIds=new Set(ids);paint();},
     get view(){return activeView;},
-    setView(view){if(!['month','week','day'].includes(view))return;activeView=view;paint(null);},
-    tick(){const now=clock();if(todayInZone(getZone(),now)!==today||getZone()!==zone)return this.refresh();if(activeView!=='month')schedule.tick(now);},
+    setView(view){if(!['month','week','day','year'].includes(view)||view===activeView)return;const prior=queryKey();activeView=view;const changed=prior!==queryKey();if(changed)resetQuery();paint(null);if(changed&&repository)return reload();},
+    tick(){const now=clock();if(todayInZone(getZone(),now)!==today||getZone()!==zone)return this.refresh();if(activeView==='week'||activeView==='day')schedule.tick(now);},
     setRepository(value,error=null){
       requestId++;repository=value;storageError=error;
       data={status:error?'error':'loading',events:[],calendars:[],recurringPending:false,error:error||''};
@@ -280,9 +327,9 @@ export function createMonthController({doc=document,clock=()=>new Date(),getZone
     refresh(){
       const {zoneChanged,todayChanged,wasToday}=updateClock();
       if(todayChanged&&wasToday){
-        const next=createMonthSelection(today),sameMonth=next.month===selection.month;
+        const next=createMonthSelection(today),prior=queryKey();
         transition(next);
-        if(!sameMonth)return;
+        if(prior!==queryKey())return;
       }else if(zoneChanged||todayChanged)paint();
       if(repository)return reload();
     }

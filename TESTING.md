@@ -167,3 +167,13 @@ A browser executable was unavailable in the implementation environment. Browser 
 7. **PWA:** verify name/icon, manifest scope, installation if browser supports it. No push notifications or actual event data in this batch.
 
 No MySpace, Core or template repository was modified; no deployment was performed.
+
+## CAL-14/15/17 acceptance
+
+Build/check and 105 Node tests, including `tests/cal141517.test.js`, cover bounded annual reads, leap navigation, recurring cancellations, spanning events, hidden-calendar counts, year/day drill-down, preferences, template relative timing/ID ownership, gesture thresholds and v1 widget consent/revocation. Existing Chromium launcher was present but its real executable was missing in this environment; the updated browser gate was not run here.
+
+1. Year: on desktop, 390 px and 320 px, open Year, navigate both directions, click February 29 on a leap year, select a month heading, hide/show a populated calendar. Verify all 12 cards, month counts and dots, keyboard date/year navigation, no horizontal overflow, and a responsive month drill-down.
+2. Settings: change each display option, reopen and test preferences in two tabs. Confirm no changes to event records, Month layout or schedule scrolling when options are disabled.
+3. Touch hardware: in Month and Year swipe left/right from dates; tap selects normally, deliberate vertical scroll never changes the period, pinch/slow/diagonal gestures cancel, event grip still moves only the intended event. Verify touch on iOS Safari and Android Chrome before approving CAL-15; the automated gesture fixtures do not simulate native scrolling.
+4. Templates: save a synthetic draft from New event, cancel without saving the event, reopen, apply on a different date (including cross-midnight and DST dates), review and commit if wanted. Confirm separate draft/event save, fresh reminder IDs, no copied recurrence, deletion confirmation, and persistence across reload. Test invalid/quota storage and a concurrent tab.
+5. Agenda: confirm existing counts remain exactly as before when extra detail is disabled. Enable the optional third stat, test with a multi-day and recurring event, hide a calendar, opt out and check the old detailed snapshot is no longer available. Validate the real MySpace tile in both modes and revoke sharing entirely. Never access another app's private store.

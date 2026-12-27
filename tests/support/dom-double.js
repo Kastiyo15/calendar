@@ -39,4 +39,4 @@ export function createDOMDouble(ids){
   doc.hidden=false;
   return {doc,win,nodes,make};
 }
-export const monthIds=['month-grid','mini-grid','month-title','mini-month-title','previous-month','next-month','mini-prev','mini-next','today-button','timeline-view','timeline-scroll','timeline-status','day-heading','today-date','day-count','day-status','day-events','calendar-list','calendar-list-status','recurrence-note'];
+export const monthIds=['year-view','year-grid','year-status','month-grid','mini-grid','month-title','mini-month-title','previous-month','next-month','mini-prev','mini-next','today-button','timeline-view','timeline-scroll','timeline-status','day-heading','today-date','day-count','day-status','day-events','calendar-list','calendar-list-status','recurrence-note'];
