@@ -417,7 +417,29 @@ export function createRepository(db,{keyRange=globalThis.IDBKeyRange,clock=()=>n
       return revision;
     });
   }
-  return Object.freeze({readRevision,get,page,listCalendars,queryDateWindow,getSeriesContext,saveOccurrence,changeSeries,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,close:()=>db.close()});
+  async function importCalendar(preview){
+    if(!preview||!validRevision(preview.expectedRevision))fail('invalid-import','Invalid import preview.');
+    const {calendar,events,exceptions,expectedRevision}=structuredClone(preview);
+    if(!validDraft('calendars',calendar)||!Array.isArray(events)||!events.length||events.length>10000||
+      !Array.isArray(exceptions)||exceptions.length>10000||!events.every(e=>validDraft('events',e)&&e.calendarId===calendar.id)||
+      !exceptions.every(e=>validDraft('exceptions',e)))fail('invalid-import','Invalid calendar import.');
+    const eventIds=new Set(events.map(e=>e.id)),uids=new Set(events.map(e=>e.external?.sourceId));
+    if(eventIds.size!==events.length||uids.size!==events.length||events.some(e=>e.external?.source!=='ics')||exceptions.some(e=>!eventIds.has(e.seriesId)))fail('invalid-import','Invalid or duplicate ICS records.');
+    return transaction(db,ALL,'readwrite',async tx=>{
+      const m=await meta(tx);if(m.revision!==expectedRevision)fail('conflict','Calendar changed since preview. Preview the import again.');
+      checkedRecovery(await request(store(tx,RECOVERY).get('latest')));
+      const prior=await getSnapshot(tx,m),revision=nextRevision(m),capturedAt=clock().toISOString();
+      const existing=new Set(prior.events.flatMap(e=>[e.id,...(e.external?.source==='ics'?[e.external.sourceId]:[])]));
+      if(events.some(e=>e.external?.source==='ics'&&existing.has(e.external.sourceId)))fail('duplicate-import','An event UID already exists on this device. Import into a fresh profile or remove the duplicate deliberately.');
+      const incoming={calendars:[calendar],events,exceptions},records=Object.fromEntries(RECORD_STORES.map(name=>[name,incoming[name].map(d=>recordFromDraft(name,d,null,revision,capturedAt))]));
+      const combined=Object.fromEntries(RECORD_STORES.map(name=>[name,[...prior[name],...records[name]]]));
+      if(!validSnapshot(combined)||bytes(JSON.stringify(combined))>MAX_BACKUP_BYTES||bytes(JSON.stringify(prior))>MAX_BACKUP_BYTES)fail('invalid-import','Import exceeds limits or contains duplicate/invalid records.');
+      await request(store(tx,RECOVERY).put({id:'latest',schemaVersion:DATA_VERSION,capturedAt,revision:m.revision,data:prior}));
+      for(const name of RECORD_STORES)for(const record of records[name])await request(store(tx,name).add(record));
+      await request(store(tx,META).put({...m,revision}));return {revision,calendar:records.calendars[0]};
+    });
+  }
+  return Object.freeze({readRevision,get,page,listCalendars,queryDateWindow,getSeriesContext,saveOccurrence,changeSeries,save,remove,snapshot,exportBackup,previewRestore,readRecovery,previewRecovery,restore,importCalendar,close:()=>db.close()});
 }
 export async function openCalendarRepository(options={}){
   const db=await openDatabase(options);

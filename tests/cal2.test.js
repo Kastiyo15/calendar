@@ -15,9 +15,9 @@ const session='12345678-1234-4234-8234-123456789abc';
 test('public identity, capability flags, PWA scope and generated theme align',async()=>{
   const manifest=JSON.parse(await read('app.json')),pwa=JSON.parse(await read('manifest.webmanifest'));
   assert(validateManifest(manifest));assert.deepEqual(manifest,APP);
-  assert.equal(APP.id,'calendar');assert.equal(APP.version,'0.8.0');
-  assert.deepEqual(APP.capabilities,{embedded:true,viewerProtocol:true,offline:true,localWidgets:false});
-  assert.deepEqual(APP.widgets,[]);
+  assert.equal(APP.id,'calendar');assert.equal(APP.version,'0.9.0');
+  assert.deepEqual(APP.capabilities,{embedded:true,viewerProtocol:true,offline:true,localWidgets:true});
+  assert.deepEqual(APP.widgets,['agenda']);
   assert.equal(resolveEntry('https://example.test/calendar/',APP,'calendar'),'https://example.test/calendar/');
   assert.equal(resolveEntry('https://example.test/calendar/',APP,'stubs'),null);
   assert.equal(pwa.scope,'./');assert.equal(pwa.id,'./');assert.equal(pwa.start_url,'./');assert.equal(pwa.name,APP.name);
@@ -95,16 +95,18 @@ test('unsafe or unreadable preferences are never overwritten; coordination/quota
   const quota=fixture({error:Object.assign(Error('full'),{name:'QuotaExceededError'})});assert.equal((await quota.prefs.setSidebarCollapsed(true)).reason,'quota');assert(!quota.data.has(quota.key));
   assert(!validatePreferences({sidebarCollapsed:false,extra:true}));assert(!validatePreferences(null));
 });
-test('viewer accepts exact origin, parent, app, protocol and UUID; no widget hints declared',()=>{
+test('viewer accepts exact origin, parent, app, protocol and UUID; only declared widget hints',()=>{
   const events={},sent=[],classes=new Set(),parent={postMessage:(m,o)=>sent.push([m,o])};
   const win={location:{origin:'https://example.test',protocol:'https:',hostname:'example.test'},parent,addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
-  const doc={documentElement:{classList:{add:c=>classes.add(c)}}},v=connectViewer({win,doc});
+  const nav=[],doc={documentElement:{classList:{add:c=>classes.add(c)}}},v=connectViewer({win,doc,routes:['calendar','agenda','settings'],onNavigate:r=>nav.push(r)});
   const data={type:'myspace:init',contractVersion:1,appId:APP.id,sessionId:session};
   const fire=(d=data,s=parent,o=win.location.origin)=>events.message({data:d,source:s,origin:o});
   fire(data,{},win.location.origin);fire(data,parent,'https://bad.test');fire({...data,appId:'bad'});fire({...data,sessionId:'bad'});fire({...data,contractVersion:2});
+  const navigate={...data,type:'myspace:navigate',routeId:'agenda'};fire(navigate);assert.equal(nav.length,0);
   assert.equal(sent.length,0);assert(!classes.has('myspace-embedded'));
   fire();assert.equal(sent[0][0].type,'myspace:ready');assert.equal(sent[0][0].sessionId,session);assert.equal(sent[0][1],win.location.origin);assert(classes.has('myspace-embedded'));
-  assert(!v.widgetChanged('remaining-items'));assert(!v.widgetChanged('agenda'));assert.equal(sent.length,1);v.destroy();assert(!events.message);
+  fire({...navigate,sessionId:'9e9e9e9e-0000-4000-8000-000000000001'});fire({...navigate,routeId:'invalid'});fire(navigate,parent,'https://bad.test');fire(navigate);assert.deepEqual(nav,['agenda']);
+  assert(!v.widgetChanged('remaining-items'));assert(v.widgetChanged('agenda'));assert.equal(sent.length,2);assert.equal(sent[1][0].widgetId,'agenda');v.destroy();assert(!events.message);
 });
 test('standalone and insecure viewer do not register a message listener',()=>{
   for(const protocol of ['https:','http:']){

@@ -1,5 +1,6 @@
 import { bindDialog } from '../../vendor/dashboard-core-1.0.0/js/ui/dialog.js';
 import {slotDefaults} from './schedule-model.js';
+import {newReminder,reminderLabel} from './reminder-model.js';
 import {newId} from '../data/model.js';
 import {originalKey,remainingRule} from '../data/recurrence.js';
 import {isAnnualPreset} from './repeat-model.js';
@@ -12,13 +13,13 @@ import {
 export const EDITOR_IDS=[
   'event-dialog','event-dialog-title','event-close','event-form','event-fields','event-scope-field','event-scope','event-scope-note','event-repeat-fields','event-repeat','event-repeat-custom','event-repeat-settings','event-repeat-interval','event-repeat-unit','event-repeat-weekly','event-repeat-days','event-repeat-monthly-field','event-repeat-monthly','event-repeat-end','event-repeat-count-field','event-repeat-count','event-repeat-until-field','event-repeat-until','event-repeat-policy','event-repeat-custom-note','event-title','event-calendar','event-all-day',
   'event-start-date','event-end-date','event-start-time','event-end-time','event-end-label','event-zone-fields','event-zone','event-zones',
-  'event-start-fold-field','event-end-fold-field','event-start-fold','event-end-fold','event-location','event-description','event-error',
+  'event-reminder-list','event-reminder-minutes','event-reminder-add','event-start-fold-field','event-end-fold-field','event-start-fold','event-end-fold','event-location','event-description','event-error',
   'event-confirm','event-confirm-title','event-confirm-message','event-confirm-cancel','event-confirm-accept','event-delete','event-save',
   'calendar-dialog','calendar-dialog-title','calendar-close','calendar-form','calendar-fields','calendar-editor-intro','calendar-name',
   'calendar-color-presets','calendar-color','calendar-color-value','calendar-description','calendar-error','calendar-confirm',
   'calendar-confirm-title','calendar-confirm-message','calendar-confirm-cancel','calendar-confirm-accept','calendar-delete','calendar-save'
 ];
-export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],onMutation=()=>{},notify=()=>{},focusFallback=()=>{},getZone=browserTimeZone,bind=bindDialog}={}){
+export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],getDefaultReminder=()=>null,onMutation=()=>{},notify=()=>{},focusFallback=()=>{},getZone=browserTimeZone,bind=bindDialog}={}){
   const $=id=>doc.getElementById(id);
   const controllers=Object.fromEntries(['event','calendar'].map(kind=>[kind,bind($(kind+'-dialog'),{heading:$(kind+'-dialog-title'),backdrop:false})]));
   let active=null,opening=false;
@@ -31,7 +32,7 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
 
   function readEvent(){
     return {id:active.id,calendarId:value('event-calendar'),title:value('event-title'),description:value('event-description'),
-      location:value('event-location'),allDay:$('event-all-day').checked,startDate:value('event-start-date'),endDate:value('event-end-date'),
+      location:value('event-location'),reminders:structuredClone(active.reminders??[]),allDay:$('event-all-day').checked,startDate:value('event-start-date'),endDate:value('event-end-date'),
       startTime:value('event-start-time'),endTime:value('event-end-time'),timeZone:value('event-zone'),
       startDisambiguation:value('event-start-fold'),endDisambiguation:value('event-end-fold'),
       repeatFrequency:value('event-repeat'),repeatInterval:value('event-repeat-interval'),
@@ -116,7 +117,27 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
     return [...new Set(['UTC','Europe/London',getZone(),'America/New_York','Asia/Shanghai','Asia/Tokyo','Australia/Sydney',...zones])];
   };
   $('event-zones').replaceChildren(...timezoneValues().map(zone=>{const option=el('option');option.value=zone;return option;}));
+  function paintReminders(){
+    const list=$('event-reminder-list');list.replaceChildren(...(active.reminders??[]).map(r=>{
+      const row=el('div');row.className='reminder-edit-row';const label=el('span',reminderLabel(r.minutesBefore));
+      const remove=el('button','Remove');remove.type='button';remove.className='ms-button';remove.setAttribute('aria-label','Remove '+reminderLabel(r.minutesBefore));
+      remove.addEventListener('click',()=>{if(active?.kind!=='event'||active.busy||active.confirmKind)return;active.reminders=active.reminders.filter(x=>x.id!==r.id);paintReminders();$('event-reminder-minutes').focus();});
+      row.append(label,remove);return row;
+    }));
+    $('event-reminder-add').disabled=(active.reminders??[]).length>=20;
+  }
+  $('event-reminder-add').addEventListener('click',()=>{
+    if(active?.kind!=='event'||active.busy||active.confirmKind)return;
+    try{
+      const raw=value('event-reminder-minutes'),n=Number(raw);
+      if(raw===''||!Number.isSafeInteger(n))throw Error('Enter a whole number of minutes.');
+      if(active.reminders.length>=20)throw Error('A maximum of 20 reminders is supported.');
+      if(active.reminders.some(r=>r.minutesBefore===n))throw Error('This reminder is already added.');
+      active.reminders.push(newReminder(n));paintReminders();status('event');
+    }catch(e){status('event',message(e));}
+  });
   function populateEvent(form,calendars){
+    active.reminders=structuredClone(form.reminders??[]);set('event-reminder-minutes','15');paintReminders();
     const select=$('event-calendar');
     const hidden=new Set(getHiddenIds());
     select.replaceChildren(...[...calendars].sort((a,b)=>a.name.localeCompare(b.name,'en-GB')).map(c=>{
@@ -180,6 +201,7 @@ export function createEditors({doc=document,getRepository,getHiddenIds=()=>[],on
       }
       const zone=getZone();
       const form=original?eventToForm(original,zone):{...newEventForm(date,chooseCalendar(calendars,calendarId,getHiddenIds()),zone),...(slot?slotDefaults(date,slot,zone):{})};
+      if(!original&&getDefaultReminder()!==null)form.reminders=[newReminder(getDefaultReminder())];
       if(!calendars.some(c=>c.id===form.calendarId))throw Error('The event calendar is unavailable.');
       start('event',form,original,trigger,{calendars,context,scope:context?'occurrence':null,splitId:context?newId():null});
     }catch(e){if(active&&!$(active.kind+'-dialog').open)active=null;notify(message(e));}

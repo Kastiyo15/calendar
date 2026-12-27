@@ -23,3 +23,18 @@ self.addEventListener('fetch',event=>{
   // Release-consistent cache-first shell; unknown/private paths never get cached or served by us.
   event.respondWith((async()=>{const cache=await caches.open(cacheName);const response=await cache.match(url);return response||fetch(request);})());
 });
+
+// Only notifications shown by this Calendar scope are handled here.
+self.addEventListener('notificationclick',event=>{
+  if(event.notification.tag!=='calendar-reminder')return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of clients){
+      if(client.url===scope||client.url===new URL('index.html',scope).href){
+        try{await client.focus();return;}catch{}
+      }
+    }
+    await self.clients.openWindow(scope);
+  })());
+});

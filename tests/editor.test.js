@@ -51,7 +51,7 @@ test('editors + IDB double: first calendar, event create/edit, stale write and g
   const repo=await openCalendarRepository({indexedDB:double.indexedDB,keyRange:double.keyRange});
   const {doc,nodes:n,make}=createDOMDouble(EDITOR_IDS);
   const mutations=[],messages=[];
-  const editors=createEditors({doc,getRepository:()=>repo,getZone:()=> 'Europe/London',onMutation:m=>mutations.push(m),notify:m=>messages.push(m)});
+  const editors=createEditors({doc,getRepository:()=>repo,getZone:()=> 'Europe/London',getDefaultReminder:()=>15,onMutation:m=>mutations.push(m),notify:m=>messages.push(m)});
   await editors.openEvent({date:'2026-12-26',slot:{minute:1410},trigger:make()});
   assert(n['calendar-dialog'].open);assert(!n['event-dialog'].open);
   n['calendar-name'].value='Personal';n['calendar-form'].emit('submit');await tick();await tick();
@@ -59,12 +59,14 @@ test('editors + IDB double: first calendar, event create/edit, stale write and g
   const {records:[cal]}=await repo.listCalendars();
   assert.equal(n['event-calendar'].value,cal.id);
   assert.equal(n['event-start-time'].value,'23:30');assert.equal(n['event-end-date'].value,'2026-12-27');assert.equal(n['event-end-time'].value,'00:30');
+  assert.equal(n['event-reminder-list'].children.length,1);n['event-reminder-minutes'].value='60';n['event-reminder-add'].click();assert.equal(n['event-reminder-list'].children.length,2);
+  n['event-reminder-add'].click();assert(!n['event-error'].hidden);assert.equal(n['event-reminder-list'].children.length,2);
   n['event-title'].value='Test event';n['event-form'].emit('submit');await tick();
   assert(!n['event-dialog'].open);
   const [event]=(await repo.snapshot()).data.events;
-  assert.equal(event.title,'Test event');assert.equal(event.calendarId,cal.id);
-  await editors.openEvent({id:event.id});n['event-title'].value='Edited';n['event-form'].emit('submit');await tick();
-  const edited=await repo.get('events',event.id);assert.equal(edited.title,'Edited');
+  assert.equal(event.title,'Test event');assert.equal(event.calendarId,cal.id);assert.deepEqual(event.reminders.map(r=>r.minutesBefore),[15,60]);
+  await editors.openEvent({id:event.id});n['event-reminder-list'].children[0].children[1].click();n['event-title'].value='Edited';n['event-form'].emit('submit');await tick();
+  const edited=await repo.get('events',event.id);assert.equal(edited.title,'Edited');assert.deepEqual(edited.reminders,[event.reminders[1]]);
   await editors.openEvent({id:event.id});
   await repo.save('events',eventDraftFromForm({...eventToForm(edited),title:'Other tab'},edited),{expectedRevision:edited.revision});
   n['event-title'].value='Stale';n['event-form'].emit('submit');await tick();

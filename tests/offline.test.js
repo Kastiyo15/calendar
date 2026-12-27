@@ -12,7 +12,7 @@ function fixture(){
  vm.runInNewContext(sw,ctx);
  async function lifecycle(name){let p;handlers[name]({waitUntil:v=>p=v});await p;}
  function fetch(url,options){let p;handlers.fetch({request:new Request(url,options),respondWith:v=>p=v});return p;}
- return {scope,prefix,added,deleted,lifecycle,fetch};
+ return {scope,prefix,added,deleted,lifecycle,fetch,handlers,clients:ctx.self.clients};
 }
 test('offline shell contains generated assets and relative core; activation prunes only own old release',async()=>{
  const f=fixture();await f.lifecycle('install');assert(f.added.includes(f.scope+'index.html'));assert(f.added.includes(f.scope+'app.json'));assert(f.added.includes(f.scope+'vendor/dashboard-core-1.0.0/js/index.js'));assert(f.added.every(x=>x.startsWith(f.scope)));
@@ -21,4 +21,13 @@ test('offline shell contains generated assets and relative core; activation prun
 test('offline fetch handles only public exact shell URLs; leaves private and authorized requests alone',async()=>{
  const f=fixture();assert.equal((await f.fetch(f.scope)).url,f.scope+'index.html');assert.equal((await f.fetch(f.scope+'js/app.js')).cached,true);
  assert.equal(f.fetch(f.scope+'private.json'),undefined);assert.equal(f.fetch('https://example.test/stubs/index.html'),undefined);assert.equal(f.fetch(f.scope+'index.html?secret=1'),undefined);assert.equal(f.fetch(f.scope+'index.html',{headers:{Authorization:'Bearer synthetic'}}),undefined);assert.equal(f.fetch(f.scope+'index.html',{method:'POST'}),undefined);
+});
+
+test('notification click focuses only Calendar scope or opens exact app root',async()=>{
+ const f=fixture(),focus=[],opened=[];let closed=0;
+ f.clients.matchAll=async()=>[{url:'https://example.test/stubs/',focus:async()=>focus.push('sibling')},{url:f.scope+'index.html',focus:async()=>focus.push('calendar')}];
+ f.clients.openWindow=async url=>opened.push(url);
+ async function click(tag){let p;f.handlers.notificationclick({notification:{tag,close:()=>closed++},waitUntil:v=>p=v});await p;}
+ await click('unrelated');assert.equal(closed,0);await click('calendar-reminder');assert.deepEqual(focus,['calendar']);assert.equal(opened.length,0);
+ f.clients.matchAll=async()=>[{url:'https://example.test/stubs/',focus:async()=>focus.push('sibling')}];await click('calendar-reminder');assert.deepEqual(opened,[f.scope]);
 });

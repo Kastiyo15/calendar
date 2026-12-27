@@ -8,6 +8,9 @@ import { createMonthController } from './calendar/month-controller.js';
 import { createEditors } from './calendar/editors.js';
 import {createDragController} from './calendar/drag-controller.js';
 import {commitEventTiming,displayDates} from './calendar/drag-model.js';
+import {createReminders} from './calendar/reminders.js';
+import {createBackupControls} from './calendar/backup-controller.js';
+import {createIntegrations,bindIntegrations} from './calendar/integrations.js';
 import {createEventLists} from './calendar/list-controller.js';
 import { createVisibilityStore } from './calendar/visibility.js';
 
@@ -16,7 +19,7 @@ const app = $('app');
 const toast=createToast($('toast'));
 const routes = ['calendar','agenda','search','settings'];
 const views = ['month','week','day'];
-let eventLists=null,calendarDrag=null;
+let eventLists=null,calendarDrag=null,reminders=null,backupControls=null,integrations=null;
 
 function setRoute(route, trigger) {
   if(!routes.includes(route))return;
@@ -29,7 +32,7 @@ function setRoute(route, trigger) {
     else btn.removeAttribute('aria-current');
   });
   $('page-title').textContent=route[0].toUpperCase()+route.slice(1);
-  eventLists?.activate(route);
+  eventLists?.activate(route);if(route==='settings')void backupControls?.refresh();
   // Focus stays on persistent navigation. If the trigger became hidden, move to main.
   if(previous!==route && trigger?.closest('.page'))$('main').focus({preventScroll:true});
 }
@@ -72,7 +75,7 @@ const monthController=createMonthController({revealMonth:()=>{
 },onEditEvent:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
 onCreateEvent:(date,slot,trigger)=>void editors.openEvent({date,slot,trigger}),onShowAgenda:()=>$('day-panel')?.scrollIntoView?.({block:'nearest'}),
 onEditCalendar:(id,trigger)=>void editors.openCalendar({id,trigger}),onToggleCalendar:changeVisibility,drag:calendarDrag});
-const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,
+const editors=createEditors({getRepository:()=>calendarRepository,getHiddenIds:()=>hiddenIds,getDefaultReminder:()=>reminders?.getDefaultReminder()??null,
   notify:message=>toast.show(message),onMutation:handleMutation,focusFallback:kind=>{
     if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
     else if(kind==='event'&&app.dataset.route==='calendar')monthController.focusSelectedDate();
@@ -82,7 +85,7 @@ eventLists=createEventLists({getRepository:()=>calendarRepository,getHiddenIds:(
   onEdit:(id,trigger,occurrenceKey)=>void editors.openEvent({id,trigger,occurrenceKey}),
   onShowDate:date=>{monthController.showDate(date);monthController.focusSelectedDate();}});
 const managementButtons=['new-event','day-new-event','sidebar-new-calendar','settings-new-calendar'];
-function setManagementReady(ready){for(const id of managementButtons)$(id).disabled=!ready;eventLists.setReady(ready);}
+function setManagementReady(ready){void backupControls?.refresh();for(const id of managementButtons)$(id).disabled=!ready;eventLists.setReady(ready);}
 for(const id of ['new-event','day-new-event'])$(id).addEventListener('click',()=>void editors.openEvent({date:['agenda','search'].includes(app.dataset.route)?eventLists.defaultDate(app.dataset.route):monthController.selection.selectedDate,trigger:$(id)}));
 for(const id of ['sidebar-new-calendar','settings-new-calendar'])$(id).addEventListener('click',()=>void editors.openCalendar({trigger:$(id)}));
 function renderCalendarSettings(){
@@ -105,7 +108,7 @@ function renderCalendarSettings(){
   list.replaceChildren(...rows);restore?.focus({preventScroll:true});
   $('settings-calendar-status').textContent=catalogStatus;$('settings-calendar-status').hidden=!catalogStatus;
 }
-function applyVisibility(ids){hiddenIds=[...ids];monthController.setHiddenCalendars(hiddenIds);renderCalendarSettings();eventLists.visibilityChanged();}
+function applyVisibility(ids){hiddenIds=[...ids];monthController.setHiddenCalendars(hiddenIds);renderCalendarSettings();eventLists.visibilityChanged();void integrations?.refresh();}
 function withVisibilityOverrides(ids){
   const next=new Set(ids);
   for(const [id,override] of visibilityOverrides)if(override.visible)next.delete(id);else next.add(id);
@@ -141,7 +144,7 @@ async function refreshCatalog(){
   renderCalendarSettings();
 }
 function refreshCalendar(){
-  void monthController.refresh();void refreshCatalog();void eventLists.refresh();
+  void monthController.refresh();void refreshCatalog();void eventLists.refresh();reminders?.refresh();if(app.dataset.route==='settings')void backupControls?.refresh();void integrations?.refresh();
 }
 let changes=null;
 try{if(typeof window.BroadcastChannel==='function')changes=new window.BroadcastChannel('myspace-app-calendar-data');}catch{}
@@ -156,6 +159,7 @@ async function handleMutation({kind,action,record,preserveDate=false}){
   if(kind==='calendar'&&action==='delete'&&hiddenIds.includes(record.id))changeVisibility(record.id,true);
   try{changes?.postMessage({type:'changed'});}catch{}
   await Promise.all([monthController.refresh(),refreshCatalog(),eventLists.refresh()]);
+  reminders?.refresh();if(app.dataset.route==='settings')void backupControls?.refresh();void integrations?.refresh();
   if(!editors.isOpen&&document.activeElement===document.body){
     if(app.dataset.route==='calendar')monthController.focusSelectedDate();
     else if(app.dataset.route==='settings')$('settings-new-calendar').focus({preventScroll:true});
@@ -204,7 +208,15 @@ $('sidebar-toggle').addEventListener('click',toggleSidebar);
 $('sidebar-setting').addEventListener('click',toggleSidebar);
 window.addEventListener('storage',e=>{if(e.key===prefs.key||e.key===null)loadPreferences();});
 loadPreferences();
-connectViewer();
+const viewer=connectViewer({onReady:()=>void integrations?.refresh(),routes,onNavigate:route=>{if(!editors.isOpen)setRoute(route);}});
+reminders=createReminders({getRepository:()=>calendarRepository,notify:m=>toast.show(m),openEvent:(event,trigger)=>void editors.openEvent({id:event.seriesId??event.id,occurrenceKey:event.occurrenceKey,trigger})});
+integrations=createIntegrations({getRepository:()=>calendarRepository,getHiddenIds:()=>{
+  const v=visibility.read();if(!v.ok)throw Error('Visibility preference unavailable.');return v.hiddenIds;
+},onWidget:id=>viewer.widgetChanged(id)});
+bindIntegrations({adapter:integrations});
+backupControls=createBackupControls({getRepository:()=>calendarRepository,onMutation:handleMutation,onExport:()=>integrations.noteExport(),notify:m=>toast.show(m)});
+window.setInterval?.(()=>{if(!document.hidden)void integrations.refresh();},5*60000);
+
 
 function setOffline(status,message){
   $('offline-status').textContent=message;
@@ -247,15 +259,15 @@ async function setupStorage(){
       calendarRepository=null;
       $('storage-status').textContent=status.message;
       monthController.setRepository(null,status.message);
-      setManagementReady(false);catalog=[];catalogStatus=status.message;renderCalendarSettings();void eventLists.refresh();
+      setManagementReady(false);reminders?.refresh();void integrations?.refresh();catalog=[];catalogStatus=status.message;renderCalendarSettings();void eventLists.refresh();
     }});
     $('storage-status').textContent='Ready on this device';
-    setManagementReady(true);void monthController.setRepository(calendarRepository);void refreshCatalog();void eventLists.refresh();
+    setManagementReady(true);void monthController.setRepository(calendarRepository);void refreshCatalog();void eventLists.refresh();reminders.refresh();void integrations.refresh();
   }catch(e){
     const message=e.message||'Calendar storage unavailable.';
     $('storage-status').textContent=message;
     monthController.setRepository(null,message);
-    setManagementReady(false);catalog=[];catalogStatus=message;renderCalendarSettings();void eventLists.refresh();
+    setManagementReady(false);reminders?.refresh();void integrations?.refresh();catalog=[];catalogStatus=message;renderCalendarSettings();void eventLists.refresh();
   }
 }
 setupStorage();

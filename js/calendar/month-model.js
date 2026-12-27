@@ -86,7 +86,7 @@ export function projectEvents(events,calendars,grid,zone,exceptions=[]){
     if(projected.length>=5000)throw new RangeError('Too many events in this date range. Narrow the range.');
     projected.push({id:event.id,title:event.title,calendarId:calendar.id,calendarName:calendar.name,color:calendar.color,
       description:event.description??'',location:event.location??'',seriesId:event.seriesId??null,occurrenceKey:event.occurrenceKey??null,isRecurring:!!event.isRecurring,
-      revision:event.revision??null,exceptionRevision:event.exceptionRevision??null,timing:event.timing,...span,multiDay:span.startDate!==span.lastDate});
+      reminders:event.reminders??[],revision:event.revision??null,exceptionRevision:event.exceptionRevision??null,timing:event.timing,...span,multiDay:span.startDate!==span.lastDate});
   }
   for(const event of events){
     const calendar=calendarById.get(event.calendarId);

@@ -18,12 +18,12 @@ const trimmed=(value)=>typeof value==='string'?value.trim():'';
 export function newEventForm(date,calendarId,zone=browserTimeZone(),id=newId()){
   if(!validCivilDate(date))fail('invalid-date','Choose a valid event date.');
   return {id,calendarId,title:'',description:'',location:'',allDay:false,startDate:date,endDate:date,
-    startTime:'09:00',endTime:'10:00',timeZone:zone,startDisambiguation:'reject',endDisambiguation:'reject',...repeatDefaults()};
+    startTime:'09:00',endTime:'10:00',timeZone:zone,startDisambiguation:'reject',endDisambiguation:'reject',reminders:[],...repeatDefaults()};
 }
 export function eventToForm(record,displayZone=browserTimeZone()){
   if(!record)fail('unsupported-event','This event is unavailable.');
   const t=record.timing,form={id:record.id,calendarId:record.calendarId,title:record.title,description:record.description,
-    location:record.location,allDay:t.kind==='all-day',...recurrenceToForm(record.recurrence,t)};
+    location:record.location,reminders:structuredClone(record.reminders??[]),allDay:t.kind==='all-day',...recurrenceToForm(record.recurrence,t)};
   if(form.allDay)return {...form,startDate:t.startDate,endDate:addCivilDays(t.endDateExclusive,-1),
     startTime:'09:00',endTime:'10:00',timeZone:displayZone,startDisambiguation:'reject',endDisambiguation:'reject'};
   return {...form,startDate:t.startLocal.slice(0,10),endDate:t.endLocal.slice(0,10),
@@ -77,7 +77,7 @@ export function eventDraftFromForm(form,original=null){
     }
   }
   return makeEvent({id:form.id,calendarId:form.calendarId,title,description:form.description,location:trimmed(form.location),timing,
-    recurrence:recurrenceFromForm(form,timing,original?.recurrence,original?.timing),reminders:original?.reminders??[],external:original?.external??null});
+    recurrence:recurrenceFromForm(form,timing,original?.recurrence,original?.timing),reminders:form.reminders??original?.reminders??[],external:original?.external??null});
 }
 export function newCalendarForm(id=newId()){
   return {id,name:'',color:CALENDAR_COLORS[0].value,description:''};

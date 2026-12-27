@@ -469,3 +469,26 @@ body[data-calendar-dragging="true"],body[data-calendar-dragging="true"] *{cursor
   .day-event-button[data-drag-enabled="true"]{padding-right:36px}
   .drag-handle--agenda{width:34px}
 }
+
+/* CAL-10–12: settings, local reminder inbox, and data preview */
+.setting-description{display:block;font-size:13px;margin-top:4px}
+.settings-section input[type=checkbox]{accent-color:var(--cal-accent);width:20px;height:20px;flex:0 0 20px;cursor:pointer}
+.settings-select{max-width:190px}
+.data-row{align-items:flex-start}
+.data-actions{display:flex;flex-direction:column;gap:8px;width:min(100%,280px);min-width:0}
+.data-actions .ms-input{max-width:100%;min-width:0}
+.data-actions input[type=file]{font-size:12px;padding:8px}
+.data-actions input[type=file]::file-selector-button{font:inherit;padding:6px 8px;margin-right:8px;border-radius:5px;border:1px solid var(--cal-border);color:var(--cal-text);background:var(--cal-surface)}
+.preview-warnings{padding-left:20px;font-size:13px;line-height:1.5}
+#data-preview{margin-top:14px}
+.reminder-alerts{border:1px solid var(--cal-border);border-left:3px solid var(--cal-accent);border-radius:10px;background:var(--cal-sidebar);padding:14px;margin-bottom:14px}
+.reminder-alerts h2{font-size:16px;margin:0}
+.reminder-items{display:flex;flex-wrap:wrap;gap:8px;max-height:220px;overflow:auto}
+.reminder-alert-item{min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.reminder-edit-list{display:grid;gap:7px}
+.reminder-edit-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--cal-border);border-radius:7px}
+.reminder-edit-row .ms-button{min-height:36px;font-size:12px}
+.reminder-add-row{display:flex;align-items:end;gap:8px}
+.reminder-add-row label{display:grid;gap:4px;flex:1;min-width:0}
+.reminder-add-row .ms-input{width:100%;min-width:0}
+@media(max-width:520px){.data-row{flex-direction:column;align-items:stretch}.data-actions{width:100%}.settings-select{max-width:160px}.setting-row .ms-button{flex-shrink:0}.reminder-add-row{flex-wrap:wrap}}

@@ -4,7 +4,7 @@ export const APP = Object.freeze({
   "id": "calendar",
   "name": "Calendar",
   "description": "Personal calendar and planner",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "entry": "./",
   "icon": "calendar-days",
   "category": "organisation",
@@ -13,7 +13,9 @@ export const APP = Object.freeze({
     "embedded": true,
     "viewerProtocol": true,
     "offline": true,
-    "localWidgets": false
+    "localWidgets": true
   },
-  "widgets": []
+  "widgets": [
+    "agenda"
+  ]
 });

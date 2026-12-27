@@ -1,3 +1,27 @@
+# CAL-10/11/12 verification
+
+## Automated
+- Build/check and all 87 automated tests pass, including all CAL-9 regressions. Reminder tests cover stable IDs, defaults/add/remove, recurrence override/cancellation projection, device-zone 09:00, exact timed instants, grace, deduplication across simulated concurrent tabs, malformed preferences and in-app alert dismissal. Notification click handler only focuses/opens the Calendar scope.
+- ICS tests cover civil exclusive ends, UTC/floating/known IANA timezones, positive durations, text escaping, UTF-8 line folding, alarms, RRULE/EXDATE/RECURRENCE-ID roundtrip, malformed/unsupported formats, duplicate import, stale preview and quota rollback. Backup-controller DOM double exercises preview/cancel/confirm import, both export requests, recovery and full JSON restore via repository transaction double.
+- The manifest and viewer tests verify declared agenda widget hints and route allowlist/session/origin validation. Widget and recovery contract tests verify defaults off, private/redacted counts, hidden calendars, precise report shape, export timestamps, serial opt-out and absence of private data. The supplied MySpace INF-7 reader is checked separately against actual Calendar-produced report.
+- Native browser, operating-system system notifications, actual external calendar interoperability and live MySpace registration have not been exercised. Chromium executable unavailable. Test using disposable profiles and synthetic records only.
+
+## CAL-10 browser acceptance
+1. In Settings set default reminder to 15 minutes; create an event and verify the reminder default. Add another custom offset, remove it, save/reopen, then edit a repeating occurrence or entire series and verify intended scope. Move/resize an event and confirm reminders persist.
+2. Create a timed event starting shortly, with reminder offset due within a minute. Keep Calendar visible; verify alert panel, event-open and dismiss. Open two same-origin tabs; verify at most one claimed alert. Pause reminders; verify no alert. Confirm all-day anchor is 09:00 local and hidden calendars still remind. Test denied permission and missing Web Locks/storage; status must be accurate.
+3. Opt into system notifications only from the Settings switch, allow or deny the browser prompt. Verify generic body and click focuses/opens Calendar, not another app. With Calendar open on desktop and mobile/embedded, test background throttling, return within five minutes, and a longer suspension; no claim of closed-app delivery. Revoke permission in browser and verify in-app alerts still work when visible.
+
+## CAL-11 browser acceptance
+4. Export one calendar ICS containing timed, all-day, recurring, cancellation and moved-override events plus custom reminders. Import in a fresh disposable profile, inspect preview/counts/warnings, cancel and confirm no writes, then confirm new calendar. Verify dates, title, repeat pattern, alarm settings and no overwritten existing records. Re-import same UID (refused); test a file with unsupported RDATE/custom zone or invalid JSON, stale preview and quota. Test external IANA-aware calendar reading a sample exported ICS; custom VTIMEZONE/closed-world full RFC coverage is not claimed.
+5. Download JSON containing multiple calendars and exception records. Verify download manually; restore in fresh test profile, retaining a different test dataset as recovery. Confirm previous data not replaced until explicit button press; cancel preview; restore and use recovery preview to swap back. Confirm existing sidebar/visibility/notification/widget settings are not replaced. Never upload the personal file to a public repo. Verify latest recovery metadata is accurate.
+
+## CAL-12 browser acceptance
+6. Register deployed Calendar canonical same-origin base under MySpace Settings → General using the existing INF-3 registry. Add Calendar tile, open embedded and standalone, verify safe area, navigation and matching manifest. Use local viewer harness for valid/invalid init and optional route navigation.
+7. With both Calendar sharing switches off, verify owned shared keys absent and hub shows unavailable. Enable Agenda widget, enable private display in MySpace and select agenda; verify today's, tomorrow's and seven-day counts, hiding calendar excludes it, editing or restoring updates counts and view. No titles/notes/locations/exact times in storage; test second tab, disable removing snapshot, 15-minute expiry and return-to-foreground refresh. Keep other app keys unchanged.
+8. Independently enable backup & sync sharing; MySpace Settings → Backup reports local only and recovery availability. Export ICS/JSON, verify export request time (not actual download proof), import/restore changes recovery available, disable removes report. Check no user data, token or credentials in report, no Gist publication. Test all new settings at 320px/390px, keyboard, reduced motion, offline with updated shell and no origin-wide clearing.
+
+---
+
 # CAL-9 verification
 
 ## Automated

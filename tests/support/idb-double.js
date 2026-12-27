@@ -88,6 +88,7 @@ export function createIndexedDBDouble(){
               get:id=>enqueue('get',()=>copies.get(name).get(id)),
               getAll:(query,count=Infinity)=>enqueue('getAll',()=>values().filter(v=>matches(v[def.keyPath],query)).sort((a,b)=>sort(a[def.keyPath],b[def.keyPath])).slice(0,count)),
               put:record=>enqueue('put',()=>insert(record)),
+              add:record=>enqueue('add',()=>{if(copies.get(name).has(record[def.keyPath]))throw error('ConstraintError');return insert(record);}),
               delete:id=>enqueue('delete',()=>{if(mode!=='readwrite')throw error('ReadOnlyError');copies.get(name).delete(id);}),
               clear:()=>enqueue('clear',()=>{if(mode!=='readwrite')throw error('ReadOnlyError');copies.get(name).clear();}),
               index(indexName){
